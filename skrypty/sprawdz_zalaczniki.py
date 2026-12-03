@@ -31,6 +31,7 @@ reszta TEXT, nigdzie NOT NULL; klucz relacji ID_RODZICA -> fid, kompozycja.
 Zmiana tego = MAJOR. Kolumnę ze ścieżką skrypt wykrywa sam, bo bywa różnie
 nazywana — można ją narzucić przez --kolumna-pliku.
 """
+WERSJA = "1.0.0"          # 03.12.2026: pierwszy numer — bez niego zwrot melduje „kontrole niepewne”
 
 import argparse
 import os

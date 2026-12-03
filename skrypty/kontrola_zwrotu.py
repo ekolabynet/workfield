@@ -20,6 +20,7 @@ NIC NIE KASUJE. Wypisuje gotowe polecenia do wklejenia.
     python3 kontrola_zwrotu.py ZWROT/dane.gpkg
     python3 kontrola_zwrotu.py ZWROT/dane.gpkg --tabela FITO_PLATY
 """
+WERSJA = "1.0.0"          # 03.12.2026: pierwszy numer — bez niego zwrot melduje „kontrole niepewne”
 
 import argparse
 import os

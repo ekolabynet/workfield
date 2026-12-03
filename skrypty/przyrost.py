@@ -22,6 +22,7 @@ Najważniejszy wiersz wyniku to ZAL_* — rośnie tylko wtedy, gdy zdjęcia
 trafiają do tabeli załączników, a nie do pola tekstowego. Brak wzrostu ZAL_
 przy rosnącym DCIM znaczy, że coś się rozjechało.
 """
+WERSJA = "1.0.0"          # 03.12.2026: pierwszy numer — bez niego zwrot melduje „kontrole niepewne”
 
 import argparse
 import json
