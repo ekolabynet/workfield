@@ -583,5 +583,19 @@ class Versions(Cycle):
             self.assertEqual(py, w.stdout.decode("utf-8"))
 
 
+
+class Wrappers(unittest.TestCase):
+    def test_wrappers_carry_the_number_of_their_python(self):
+        """03.12.2026: zwrot.sh został przy 1.3.0, gdy zwrot.py poszedł na 1.3.1. Nakładka ma numer swojego .py."""
+        line = re.compile(r'^\s*WERSJA\s*=\s*"([^"]*)"', re.M)
+        for sh in ("zwrot.sh", "wyslij_na_telefon.sh", "przyjmij.sh"):
+            with open(os.path.join(SCRIPTS, sh), encoding="utf-8") as f:
+                wrapper = line.search(f.read())
+            with open(os.path.join(SCRIPTS, sh[:-3] + ".py"), encoding="utf-8") as f:
+                python = line.search(f.read())
+            self.assertTrue(wrapper and python, sh)
+            self.assertEqual(wrapper.group(1), python.group(1), sh)
+
+
 if __name__ == "__main__":
     unittest.main()

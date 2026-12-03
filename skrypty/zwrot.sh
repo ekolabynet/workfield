@@ -7,5 +7,8 @@
 # zwrot.py, nie tutaj. Poprzednia treść (bash) — w historii gita.
 #
 # Pomoc: bash zwrot.sh --help
-WERSJA="1.3.0"
+#
+# WERSJA = numer zwrot.py. Podnoś oba razem — test_cycle_python.py
+# (test_wrappers_carry_the_number_of_their_python) pilnuje, żeby się nie rozjechały.
+WERSJA="1.3.1"
 exec python3 "$(dirname "${BASH_SOURCE[0]}")/zwrot.py" "$@"
