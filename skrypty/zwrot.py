@@ -41,7 +41,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import adb_tools as A          # noqa: E402
 
-WERSJA = "1.3.0"
+WERSJA = "1.3.1"
 
 ROOT = "/storage/emulated/0/Android/data/%s/files/Imported Projects"
 
@@ -59,6 +59,9 @@ BASEMAP_PREFIXES = ("wf_wskazniki", "gugik", "support", "orto")
 # baza). „Objaw niemy jest gorszy od błędu” — od 1.1.0 PYTAMY KATALOG, zamiast wiedzieć z góry, co w nim jest.
 
 CHECKS = ("przyrost.py", "kontrola_zwrotu.py", "sprawdz_zalaczniki.py")
+# 1.3.1: sprawdz_zalaczniki 1.1.0 knows the measured parents of ZAL_ZDJECIA_FITO and ZAL_GATUNKI itself, so the
+# separate hint with --rodzic is gone; an older one cannot check those orphans -> „kontrole niepewne”.
+MIN_CHECK = {"sprawdz_zalaczniki.py": "1.1.0"}
 
 
 def usage(code=0):
@@ -403,7 +406,7 @@ def main(argv):
     if versions is not None:
         A.say("   czym sprawdzam:")
         for c in CHECKS:
-            if versions.report_version(os.path.join(HERE, c), "1.0.0") != 0:
+            if versions.report_version(os.path.join(HERE, c), MIN_CHECK.get(c, "1.0.0")) != 0:
                 uncertain = True
         if uncertain:
             A.say("   Kontrole pojada, ale ich wynik NIE jest swiadectwem czystosci:")
@@ -445,18 +448,8 @@ def main(argv):
     A.say("============================================================")
     A.say("zwrot: %s" % d)
     A.say("wzięte bazy: %d — %s" % (len(taken), " ".join(taken) or "brak"))
-    # `sprawdz_zalaczniki.py` zgaduje rodzica po sufiksie nazwy i dla dwóch tabel zgadnąć nie umie. My te powiązania
-    # ZMIERZYLIŚMY, więc podajemy gotową komendę, zamiast zostawiać „A. sierot: NIE SPRAWDZONE”.
-    if os.path.isfile(base):
-        A.say()
-        A.say("Sieroty w ZAL_GATUNKI i ZAL_ZDJECIA_FITO zostaly NIESPRAWDZONE —")
-        A.say("skrypt nie zgadnie ich rodzica. Zmierzone powiazania:")
-        A.say("   ZAL_ZDJECIA_FITO.ID_RODZICA -> FITO_ZDJECIA.fid")
-        A.say("   ZAL_GATUNKI.ID_RODZICA      -> FITO_SPIS_GATUNKOWY.fid")
-        A.say("   python3 \"%s\" \"%s\" \\" % (os.path.join(HERE, "sprawdz_zalaczniki.py"), base))
-        A.say("     --dcim \"%s\" \\" % (target or os.path.join(d, "DCIM")))
-        A.say("     --rodzic ZAL_ZDJECIA_FITO=FITO_ZDJECIA \\")
-        A.say("     --rodzic ZAL_GATUNKI=FITO_SPIS_GATUNKOWY")
+    # Do 1.3.0 tu stała wskazówka z --rodzic dla ZAL_GATUNKI i ZAL_ZDJECIA_FITO, drukowana także dla projektów bez
+    # tych tabel. Od 1.3.1 te powiązania zna sam sprawdz_zalaczniki.py 1.1.0 (MIN_CHECK).
     if errors > 0:
         A.say("Kontrole zgłosiły uwagi. Obejrzyj je PRZED scaleniem.")
         A.say("Oryginał na telefonie jest nietknięty — nic nie jest stracone.")

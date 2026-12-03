@@ -26,6 +26,7 @@ BASH = shutil.which("bash") if os.name != "nt" else None
 COMPARE = bool(ORIG and BASH and os.path.isfile(os.path.join(ORIG, "zwrot.sh")))
 PY_FILES = ("zwrot.py", "wyslij_na_telefon.py", "przyjmij.py", "wersje.py", "adb_tools.py")
 PKG = "com.workfieldgis.app"
+STUB_VERSION = {"sprawdz_zalaczniki": "1.1.0"}     # zwrot.py 1.3.1 wymaga 1.1.0 (MIN_CHECK)
 
 STUB = '''import sys, os
 WERSJA = "%s"
@@ -89,7 +90,7 @@ class Cycle(unittest.TestCase):
         for f in files:
             shutil.copy2(os.path.join(source, f), d)
         for c in ("przyrost", "kontrola_zwrotu", "sprawdz_zalaczniki"):
-            put(os.path.join(d, c + ".py"), STUB % ("1.0.0", c))
+            put(os.path.join(d, c + ".py"), STUB % (STUB_VERSION.get(c, "1.0.0"), c))
         if name == "sh" and shutil.which("python3") is None:
             raise unittest.SkipTest("oryginały wołają python3")
         return d
@@ -176,6 +177,8 @@ def normalize(text, scripts_dir, kind):
     t = t.replace("     `foto_tagi.gpkg` mial w v7.1", "      mial w v7.1")
     # wyslij: kolumna rozmiaru (du -h liczy bloki dysku i pisze przecinkiem w polskim locale)
     t = re.sub(r"^(   \S.{51}) +\S+$", r"\1 <ROZMIAR>", t, flags=re.M)
+    # zwrot.py 1.3.1: bez wskazówki z --rodzic (rodziców zna sprawdz_zalaczniki.py 1.1.0)
+    t = re.sub(r"\nSieroty w ZAL_GATUNKI i ZAL_ZDJECIA_FITO zostaly NIESPRAWDZONE —\n(.*\n){7}", "", t)
     return t
 
 
@@ -342,7 +345,7 @@ class Return(Cycle):
         self.assertEqual(code, 1)
         self.assertIn("już istnieje. Nie nadpisuję.", out)
         # arguments
-        self.assertEqual(self.run_py("zwrot.py", "--wersja"), (0, "1.3.0\n"))
+        self.assertEqual(self.run_py("zwrot.py", "--wersja"), (0, "1.3.1\n"))
         code, out = self.run_py("zwrot.py")
         self.assertEqual(code, 2)
         self.assertIn("brakuje -p NAZWA_PROJEKTU", out)
@@ -372,6 +375,21 @@ class Return(Cycle):
         self.assertEqual(code, 1)
         self.assertIn("nie ma wersje.py", out)
         self.assertIn("Transport bez uwag", out)
+
+    def test_attachment_check_below_1_1_0_is_uncertain_and_no_rodzic_hint(self):
+        """1.3.1: rodziców ZAL_GATUNKI / ZAL_ZDJECIA_FITO zna sprawdz_zalaczniki 1.1.0; starszy -> niepewne."""
+        self.make()
+        code, out = self.run_py("zwrot.py", "-p", self.NAME, "--pomin", "dane_v3.gpkg", "--bez-dcim")
+        self.assertEqual(code, 0, out)
+        self.assertIn("   sprawdz_zalaczniki.py 1.1.0", out)
+        self.assertNotIn("--rodzic", out)
+        self.assertNotIn("NIESPRAWDZONE", out)
+        self.wipe_returns()
+        put(os.path.join(self.py, "sprawdz_zalaczniki.py"), STUB % ("1.0.0", "sprawdz_zalaczniki"))
+        code, out = self.run_py("zwrot.py", "-p", self.NAME, "--pomin", "dane_v3.gpkg", "--bez-dcim")
+        self.assertEqual(code, 1)
+        self.assertIn("! sprawdz_zalaczniki.py 1.0.0", out)
+        self.assertIn("TO NIE JEST", out)
 
     def test_old_app_package(self):
         p = self.project("Stary", "ch.opengis.qfield_home")

@@ -30,16 +30,37 @@ Schemat ZAL_ jest wiążący (claude/WERSJONOWANIE_zasady.md): ID_RODZICA INTEGE
 reszta TEXT, nigdzie NOT NULL; klucz relacji ID_RODZICA -> fid, kompozycja.
 Zmiana tego = MAJOR. Kolumnę ze ścieżką skrypt wykrywa sam, bo bywa różnie
 nazywana — można ją narzucić przez --kolumna-pliku.
+
+1.1.0 (03.12.2026, pierwszy zwrot przez zwrot.py):
+  - pusta tabela ZAL_ = „pusta — nic do sprawdzenia” (było: sześć razy
+    „ścieżka: NIE ROZPOZNANA / C/D: NIE SPRAWDZONE”);
+  - gdy ścieżki nie da się zgadnąć z wartości — kolumna SCIEZKA, bo tak ją
+    zakłada aplikacja (src/core/moduly/zalaczniki.cpp, POLE_SCIEZKA);
+  - rodzice ZAL_ZDJECIA_FITO i ZAL_GATUNKI ZMIERZENI, nie zgadywani
+    (do 1.0.0 zwrot dopisywał osobną komendę z --rodzic);
+  - zdjęcia robocze wtyczek rozpoznających (plantnet_…, grzyb_…) bez wiersza
+    ZAL_ są wymienione osobno i nie liczą się do E. Przedrostki ZMIERZONE
+    03.12.2026 w DCIM wszystkich zwrotów: plantnet 2471 plików,
+    grzyb_20261007_201136.JPG (bez wpisu w FOTO_TAGI). Zdjęcie robocze Z wierszem
+    ZAL_ jest zwykłym załącznikiem.
 """
-WERSJA = "1.0.0"          # 03.12.2026: pierwszy numer — bez niego zwrot melduje „kontrole niepewne”
+WERSJA = "1.1.0"          # 03.12.2026: puste tabele, SCIEZKA, zmierzeni rodzice, zdjęcia robocze rozpoznawania
 
 import argparse
 import os
+import re
 import sqlite3
 import sys
 from collections import defaultdict
 
 KOL_RODZICA = "ID_RODZICA"
+APP_PATH_COLUMN = "SCIEZKA"         # zalaczniki.cpp: POLE_SCIEZKA
+# Measured, not guessed (zwrot.sh 1.2.1 printed them as a ready --rodzic command): the suffix rule
+# cannot find these two parents.
+MEASURED_PARENTS = {"ZAL_ZDJECIA_FITO": "FITO_ZDJECIA", "ZAL_GATUNKI": "FITO_SPIS_GATUNKOWY"}
+# Working photos of identification plugins: <prefix>_<yyyyMMdd>_<hhmmss>…  Only measured prefixes —
+# a guessed one could hide a real field photo.
+WORKING_PHOTO = re.compile(r"^(plantnet|grzyb)_\d{8}_\d{6}", re.IGNORECASE)
 ROZSZERZENIA = {".jpg", ".jpeg", ".png", ".heic", ".webp",
                 ".mp3", ".m4a", ".ogg", ".wav", ".3gp", ".mp4", ".txt"}
 
@@ -183,15 +204,32 @@ def main():
     for tabela in zal:
         klucz = kolumna_klucza(con, tabela)
         nazwy_kolumn = [n for n, _ in kolumny(con, tabela)]
-        rodzic = narzucone.get(tabela) or zgadnij_rodzica(tabela, kandydaci)
-        kol_plik = a.kolumna_pliku or zgadnij_kolumne_pliku(con, tabela)
         ile = con.execute('SELECT count(*) FROM "%s"' % tabela).fetchone()[0]
-
         print("=" * 62)
         print("%s  (wierszy: %d)" % (tabela, ile))
-        print("  rodzic:  %s%s" % (rodzic or "NIE ROZPOZNANY",
-                                   "" if narzucone.get(tabela) else "  (zgadnięty)"))
-        print("  ścieżka: %s" % (kol_plik or "NIE ROZPOZNANA"))
+        if ile == 0:
+            if KOL_RODZICA not in nazwy_kolumn:
+                print("  ! Brak kolumny %s — to nie jest tabela załączników"
+                      " zgodna ze standardem." % KOL_RODZICA)
+                znalezione += 1
+            else:
+                print("  pusta — nic do sprawdzenia")
+            print()
+            continue
+        measured = MEASURED_PARENTS.get(tabela)
+        if narzucone.get(tabela):
+            rodzic, skad = narzucone[tabela], ""
+        elif measured and measured in kandydaci:
+            rodzic, skad = measured, "  (zmierzony)"
+        else:
+            rodzic, skad = zgadnij_rodzica(tabela, kandydaci), "  (zgadnięty)"
+        kol_plik, skad_pliku = a.kolumna_pliku, ""
+        if not kol_plik:
+            kol_plik = zgadnij_kolumne_pliku(con, tabela)
+        if not kol_plik and APP_PATH_COLUMN in nazwy_kolumn:
+            kol_plik, skad_pliku = APP_PATH_COLUMN, "  (kolumna aplikacji — wartości nie wyglądają na pliki)"
+        print("  rodzic:  %s%s" % (rodzic or "NIE ROZPOZNANY", skad if rodzic else ""))
+        print("  ścieżka: %s%s" % (kol_plik or "NIE ROZPOZNANA", skad_pliku))
         if not rodzic:
             print("  ! Podaj rodzica ręcznie: --rodzic %s=NAZWA_TABELI" % tabela)
         if not kol_plik:
@@ -291,17 +329,28 @@ def main():
         if not os.path.isdir(a.dcim):
             print("E. nie ma katalogu %s" % a.dcim)
         else:
-            wszystkie, osierocone = 0, []
+            wszystkie, osierocone, robocze = 0, [], []
             for katalog, _, pliki in os.walk(a.dcim):
                 for p in pliki:
                     if os.path.splitext(p)[1].lower() not in ROZSZERZENIA:
                         continue
                     wszystkie += 1
                     pelna = znormalizuj(os.path.abspath(os.path.join(katalog, p)))
-                    if pelna not in zajete_pliki:
+                    if pelna in zajete_pliki:
+                        continue
+                    if WORKING_PHOTO.match(p):
+                        robocze.append(os.path.join(katalog, p))
+                    else:
                         osierocone.append(os.path.join(katalog, p))
             print("E. pliki w DCIM: %d, bez wiersza w ZAL_: %d"
                   % (wszystkie, len(osierocone)))
+            if robocze:
+                print("   zdjęcia robocze rozpoznawania (plantnet, grzyb) bez wiersza: %d"
+                      " — nie liczą się do E" % len(robocze))
+                for s in robocze[:a.limit]:
+                    print("     %s" % os.path.relpath(s, a.dcim))
+                if len(robocze) > a.limit:
+                    print("     ... (razem %d)" % len(robocze))
             if osierocone:
                 znalezione += len(osierocone)
                 for s in osierocone[:a.limit]:
