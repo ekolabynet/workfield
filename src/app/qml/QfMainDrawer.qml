@@ -1313,10 +1313,11 @@ Drawer {
       dashBoard.urzadzNowyProjekt(path, name);
       dashBoard.pendingUklad = "";
       if (dashBoard.pendingBlankCenter) {
-        const c = iface.transformPointToProjectCrs(dashBoard.pendingBlankCenter.x, dashBoard.pendingBlankCenter.y, "EPSG:2180");
+        const c = iface.transformPointToProjectCrs(dashBoard.pendingBlankCenter.x, dashBoard.pendingBlankCenter.y, dashBoard.pendingBlankCenter.crs || "EPSG:2180"); // [WF-EXTENT-FALLBACK]
+        const s = dashBoard.pendingBlankCenter.span || 50; // [WF-EXTENT-FALLBACK] Polska: ±350 km
         if (c.x !== undefined) {
           // extent oczekuje QgsRectangle - Qt.rect() daje QRectF i nie przechodzi
-          mapCanvas.mapSettings.setExtentFromPoints([GeometryUtils.point(c.x - 50, c.y - 50), GeometryUtils.point(c.x + 50, c.y + 50)]);
+          mapCanvas.mapSettings.setExtentFromPoints([GeometryUtils.point(c.x - s, c.y - s), GeometryUtils.point(c.x + s, c.y + s)]);
         }
       }
     }
@@ -3790,8 +3791,25 @@ Drawer {
           return;
         }
         platformUtilities.createDir(katalogNowych, safeName);
-        const centerPoints = iface.visibleExtentPointsIn2180(dashBoard.mapSettings, 2);
-        dashBoard.pendingBlankCenter = centerPoints.length > 4 ? centerPoints[4] : null;
+        // WorkFieldGIS 09.12.2026 [WF-EXTENT-FALLBACK] — środek nowego projektu:
+        // najpierw pozycja GNSS, potem bieżący widok, ale tylko gdy leży w Polsce
+        // (okno EPSG:2180 z [WF-CRS-DETECT]). Dotąd brany był sam widok — z mapy
+        // zablokowanej przy 0,0 nowy projekt dziedziczył ten sam zły środek.
+        let blankCenter = null;
+        const pozycja = positionSource.positionInformation;
+        if (positionSource.active && pozycja && pozycja.latitudeValid && pozycja.longitudeValid && isFinite(pozycja.longitude) && isFinite(pozycja.latitude)) {
+          blankCenter = { "x": pozycja.longitude, "y": pozycja.latitude, "crs": "EPSG:4326" };
+        } else {
+          const centerPoints = iface.visibleExtentPointsIn2180(dashBoard.mapSettings, 2);
+          const c2180 = centerPoints.length > 4 ? centerPoints[4] : null;
+          if (c2180 && isFinite(c2180.x) && isFinite(c2180.y) && c2180.x >= 100000 && c2180.x <= 900000 && c2180.y >= 100000 && c2180.y <= 820000)
+            blankCenter = { "x": c2180.x, "y": c2180.y, "crs": "EPSG:2180" };
+        }
+        // bez GNSS i bez dobrego widoku: cała Polska (EPSG:2180, ±350 km)
+        if (!blankCenter)
+          blankCenter = { "x": 520000, "y": 460000, "crs": "EPSG:2180", "span": 350000 };
+        console.log("WorkField [WF-EXTENT-FALLBACK]: środek nowego projektu: " + blankCenter.crs + " " + blankCenter.x.toFixed(5) + " " + blankCenter.y.toFixed(5) + (blankCenter.span ? " (Polska — brak GNSS i widok poza Polską)" : ""));
+        dashBoard.pendingBlankCenter = blankCenter;
         dashBoard.pendingBlankSetup = true;
         dashBoard.pendingUklad = uklad;
         dashBoard.pendingWlasciwosci = {

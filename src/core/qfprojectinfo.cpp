@@ -188,6 +188,11 @@ void QfProjectInfo::saveExtent()
     return;
 
   const QgsRectangle extent = mMapSettings->extent();
+  // WorkFieldGIS 09.12.2026 [WF-EXTENT-GUARD] — pusty albo nieskończony zakres
+  // (pusty projekt: środek 0,0, gest przesuwa o 0) ani zerowej szerokości nie trafia do ustawień.
+  // Zapisany wracał przy każdym starcie i mapa zostawała martwa na stałe.
+  if ( extent.isEmpty() || !extent.isFinite() || extent.width() <= 0.0 || extent.height() <= 0.0 )
+    return;
   mSettings.beginGroup( QStringLiteral( "/qgis/projectInfo/%1" ).arg( mFilePath ) );
   mSettings.setValue( QStringLiteral( "extent" ), QStringLiteral( "%1|%2|%3|%4" ).arg( qgsDoubleToString( extent.xMinimum() ), qgsDoubleToString( extent.xMaximum() ), qgsDoubleToString( extent.yMinimum() ), qgsDoubleToString( extent.yMaximum() ) ) );
   mSettings.endGroup();

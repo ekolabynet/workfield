@@ -1036,12 +1036,26 @@ void QgisMobileapp::readProjectFile()
   // Restore project information (extent, customized style, layer visibility, etc.)
   QSettings settings;
   const QStringList parts = settings.value( QStringLiteral( "/qgis/projectInfo/%1/extent" ).arg( mProjectFilePath ), QString() ).toString().split( '|' );
+  // WorkFieldGIS 09.12.2026 [WF-EXTENT-GUARD] — zapisany zakres pusty albo
+  // nieskończony (np. 0|0|0|0 z pustego projektu) jest pomijany: odtworzony
+  // dawał mapę przy 0,0, której nie dało się przesunąć ani powiększyć.
+  QgsRectangle restoredExtent;
   if ( parts.size() == 4 )
   {
-    extent.setXMinimum( parts[0].toDouble() );
-    extent.setXMaximum( parts[1].toDouble() );
-    extent.setYMinimum( parts[2].toDouble() );
-    extent.setYMaximum( parts[3].toDouble() );
+    restoredExtent.setXMinimum( parts[0].toDouble() );
+    restoredExtent.setXMaximum( parts[1].toDouble() );
+    restoredExtent.setYMinimum( parts[2].toDouble() );
+    restoredExtent.setYMaximum( parts[3].toDouble() );
+    if ( restoredExtent.isEmpty() || !restoredExtent.isFinite() || restoredExtent.width() <= 0.0 || restoredExtent.height() <= 0.0 )
+    {
+      const QString text = QStringLiteral( "WorkField [WF-EXTENT-GUARD]: zapisany zakres mapy pominięty (%1)" ).arg( parts.join( '|' ).left( 120 ) );
+      QgsMessageLog::logMessage( text, QStringLiteral( "WorkField" ), Qgis::Warning );
+      qInfo( "%s", qPrintable( text ) ); // logcat
+    }
+  }
+  if ( parts.size() == 4 && !restoredExtent.isEmpty() && restoredExtent.isFinite() && restoredExtent.width() > 0.0 && restoredExtent.height() > 0.0 )
+  {
+    extent = restoredExtent;
     mMapCanvas->mapSettings()->setExtent( extent );
   }
   else if ( !extent.isNull() )
@@ -1070,6 +1084,72 @@ void QgisMobileapp::readProjectFile()
 
     // Add a bit of buffer so datasets don't touch the very edge of the map on the screen
     mMapCanvas->mapSettings()->setExtent( extent.buffered( extent.width() * 0.02 ) );
+  }
+
+  // WorkFieldGIS 09.12.2026 [WF-EXTENT-FALLBACK] — projekt bez widoku mapy (pusty
+  // projekt z createBlankProject nie ma <mapcanvas>, a fullExtent() pustego projektu
+  // to Null). Mapa z pustym zakresem stoi przy 0,0 i gest przesuwa ją o 0
+  // (zmierzone, QGIS 3.34). Widok: zasięg danych projektu bez podkładów, a bez
+  // danych — Polska. Nowy projekt z szuflady ustawia potem widok na GNSS.
+  {
+    const QgsRectangle current = mMapCanvas->mapSettings()->extent();
+    if ( current.isEmpty() || !current.isFinite() || current.width() <= 0.0 || current.height() <= 0.0 )
+    {
+      const QgsCoordinateReferenceSystem mapCrs = mMapCanvas->mapSettings()->destinationCrs();
+      QgsRectangle fallback;
+      QString source = QStringLiteral( "dane projektu" );
+      const QMap<QString, QgsMapLayer *> projectLayers = mProject->mapLayers();
+      for ( QgsMapLayer *layer : projectLayers )
+      {
+        if ( !layer || layer->type() == Qgis::LayerType::VectorTile || layer->providerType() == QLatin1String( "wms" ) )
+          continue;
+        const QgsRectangle layerExtent = layer->extent();
+        if ( layerExtent.isNull() || !layerExtent.isFinite() )
+          continue;
+        try
+        {
+          const QgsCoordinateTransform transform( layer->crs(), mapCrs, mProject->transformContext() );
+          const QgsRectangle mapped = transform.transformBoundingBox( layerExtent );
+          if ( mapped.isNull() || !mapped.isFinite() )
+            continue;
+          if ( fallback.isNull() )
+            fallback = mapped;
+          else
+            fallback.combineExtentWith( mapped );
+        }
+        catch ( const QgsCsException & )
+        {
+        }
+      }
+      if ( fallback.isNull() || !fallback.isFinite() )
+      {
+        // Polska w EPSG:2180, z zapasem
+        source = QStringLiteral( "Polska" );
+        fallback = QgsRectangle( 170000, 130000, 870000, 790000 );
+        if ( mapCrs.isValid() )
+        {
+          try
+          {
+            const QgsCoordinateTransform transform( QgsCoordinateReferenceSystem( QStringLiteral( "EPSG:2180" ) ), mapCrs, mProject->transformContext() );
+            fallback = transform.transformBoundingBox( fallback );
+          }
+          catch ( const QgsCsException & )
+          {
+          }
+        }
+      }
+      else if ( fallback.width() == 0.0 || fallback.height() == 0.0 )
+      {
+        // jeden punkt albo obiekty w jednym miejscu: 100 m wokół (0,001° w stopniach)
+        fallback = fallback.buffered( mapCrs.mapUnits() == Qgis::DistanceUnit::Degrees ? 0.001 : 50.0 );
+      }
+      fallback = fallback.buffered( fallback.width() * 0.02 );
+      mMapCanvas->mapSettings()->setExtent( fallback );
+      const QString text = QStringLiteral( "WorkField [WF-EXTENT-FALLBACK]: projekt bez widoku mapy — widok: %1 (%2, %3)" )
+                             .arg( source, fallback.toString( 0 ), mapCrs.authid() );
+      QgsMessageLog::logMessage( text, QStringLiteral( "WorkField" ), Qgis::Info );
+      qInfo( "%s", qPrintable( text ) ); // logcat
+    }
   }
 
   QfProjectInfo::restoreSettings( mProjectFilePath, mProject, mMapCanvas, mFlatLayerTree );
