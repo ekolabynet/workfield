@@ -1086,6 +1086,11 @@ void QgisMobileapp::readProjectFile()
     mMapCanvas->mapSettings()->setExtent( extent.buffered( extent.width() * 0.02 ) );
   }
 
+  // WorkFieldGIS 09.12.2026 [WF-EXTENT-GNSS] — okno czeka na pozycję tylko po
+  // widoku „Polska” niżej; każde wczytanie zaczyna od „nie czeka”.
+  if ( !rootObjects().isEmpty() )
+    rootObjects().first()->setProperty( "extentWaitsForPosition", false );
+
   // WorkFieldGIS 09.12.2026 [WF-EXTENT-FALLBACK] — projekt bez widoku mapy (pusty
   // projekt z createBlankProject nie ma <mapcanvas>, a fullExtent() pustego projektu
   // to Null). Mapa z pustym zakresem stoi przy 0,0 i gest przesuwa ją o 0
@@ -1145,6 +1150,8 @@ void QgisMobileapp::readProjectFile()
       }
       fallback = fallback.buffered( fallback.width() * 0.02 );
       mMapCanvas->mapSettings()->setExtent( fallback );
+      if ( source == QLatin1String( "Polska" ) && !rootObjects().isEmpty() )
+        rootObjects().first()->setProperty( "extentWaitsForPosition", true ); // [WF-EXTENT-GNSS]
       const QString text = QStringLiteral( "WorkField [WF-EXTENT-FALLBACK]: projekt bez widoku mapy — widok: %1 (%2, %3)" )
                              .arg( source, fallback.toString( 0 ), mapCrs.authid() );
       QgsMessageLog::logMessage( text, QStringLiteral( "WorkField" ), Qgis::Info );

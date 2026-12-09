@@ -359,6 +359,15 @@ class QfAppInterface : public QObject
     Q_INVOKABLE bool zoomToProjectData( QgsQuickMapSettings *mapSettings );
 
     /**
+     * WorkFieldGIS 09.12.2026 [WF-EXTENT-GNSS] — position of the phone itself
+     * (system location, independent of the receiver set in the app). Emits
+     * phonePositionReceived() with the last known position when it is at most
+     * 10 min old, otherwise asks the system once (up to \a timeoutMs).
+     * On failure emits phonePositionFailed().
+     */
+    Q_INVOKABLE bool requestPhonePosition( int timeoutMs = 30000 );
+
+    /**
      * WorkField 20.09.2026 - powieksza mape do zasiegu jednej warstwy.
      * Pusta warstwa: false (mapa bez zmian). Jeden punkt (zasieg zerowy):
      * okno 50 x 50 jednostek mapy wokol niego.
@@ -696,6 +705,12 @@ class QfAppInterface : public QObject
     //! Emitted when a volume key is pressed while QField is set to handle those keys.
     void volumeKeyUp( int volumeKeyCode );
 
+    //! [WF-EXTENT-GNSS] Phone position in WGS84; \a accuracy in metres, -1 when unknown.
+    void phonePositionReceived( double longitude, double latitude, double accuracy );
+
+    //! [WF-EXTENT-GNSS] The phone position could not be obtained.
+    void phonePositionFailed( const QString &reason );
+
   private:
     QObject *rootObject() const;
 
@@ -704,6 +719,7 @@ class QfAppInterface : public QObject
     QQmlEngine *mEngine = nullptr;
     QfAppController *mController = nullptr;
     QList<QPointer<QObject>> mModulyWtyczek;
+    QObject *mPhonePositionSource = nullptr; // [WF-EXTENT-GNSS] QGeoPositionInfoSource, created on first use
 };
 
 #endif // QFAPPINTERFACE_H

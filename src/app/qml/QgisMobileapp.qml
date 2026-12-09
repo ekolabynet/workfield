@@ -1130,6 +1130,86 @@ ApplicationWindow {
   }
 
   property bool sceneLoaded: false
+
+  // WorkFieldGIS 09.12.2026 [WF-EXTENT-GNSS] — Piotr 23:52: projekt, który otworzył
+  // się na całej Polsce ([WF-EXTENT-FALLBACK]: bez danych i bez zapamiętanego
+  // widoku), „niech się powiększy do okolicy pozycji” — „także pozycji GPS
+  // z telefonu”. Czeka do 60 s na pierwszą pozycję: z odbiornika ustawionego
+  // w aplikacji albo z lokalizacji telefonu. Jednorazowo; jeśli mapa jest już
+  // przybliżona ręcznie (skala poniżej 1:1 000 000), nie przeskakuje.
+  // Właściwość ustawia qgismobileapp.cpp przy każdym wczytaniu projektu.
+  property bool extentWaitsForPosition: false
+
+  onExtentWaitsForPositionChanged: {
+    if (!extentWaitsForPosition) {
+      extentWaitTimer.stop();
+      return;
+    }
+    console.log("WorkField [WF-EXTENT-GNSS]: widok na całą Polskę — czekam do 60 s na pozycję (odbiornik albo telefon)");
+    extentWaitTimer.restart();
+    iface.requestPhonePosition(30000);
+    Qt.callLater(function () {
+      mainWindow.zoomToReceiverPositionWhileWaiting();
+    });
+  }
+
+  function zoomToPositionWhileWaiting(longitude, latitude, origin) {
+    if (!extentWaitsForPosition || !isFinite(longitude) || !isFinite(latitude))
+      return;
+    extentWaitsForPosition = false;
+    if (mapCanvas.mapSettings.scale < 1000000) {
+      console.log("WorkField [WF-EXTENT-GNSS]: pozycja przyszła (" + origin + "), ale mapa jest już przybliżona — zostawiam widok");
+      return;
+    }
+    const c = iface.transformPointToProjectCrs(longitude, latitude, "EPSG:4326");
+    if (c.x === undefined) {
+      console.log("WorkField [WF-EXTENT-GNSS]: nie umiem przeliczyć pozycji do układu projektu");
+      return;
+    }
+    const s = mapCanvas.mapSettings.destinationCrs.isGeographic ? 0.003 : 250;
+    mapCanvas.mapSettings.setExtentFromPoints([GeometryUtils.point(c.x - s, c.y - s), GeometryUtils.point(c.x + s, c.y + s)]);
+    console.log("WorkField [WF-EXTENT-GNSS]: widok na pozycję (" + origin + "): " + longitude.toFixed(5) + " " + latitude.toFixed(5));
+  }
+
+  function zoomToReceiverPositionWhileWaiting() {
+    const p = positionSource.positionInformation;
+    if (positionSource.active && p && p.latitudeValid && p.longitudeValid)
+      zoomToPositionWhileWaiting(p.longitude, p.latitude, "odbiornik");
+  }
+
+  Timer {
+    id: extentWaitTimer
+    interval: 60000
+    repeat: false
+    onTriggered: {
+      if (mainWindow.extentWaitsForPosition) {
+        console.log("WorkField [WF-EXTENT-GNSS]: 60 s bez pozycji — zostaje widok na całą Polskę");
+        mainWindow.extentWaitsForPosition = false;
+      }
+    }
+  }
+
+  Connections {
+    target: positionSource
+    enabled: mainWindow.extentWaitsForPosition
+
+    function onPositionInformationChanged() {
+      mainWindow.zoomToReceiverPositionWhileWaiting();
+    }
+  }
+
+  Connections {
+    target: iface
+    enabled: mainWindow.extentWaitsForPosition
+
+    function onPhonePositionReceived(longitude, latitude, accuracy) {
+      mainWindow.zoomToPositionWhileWaiting(longitude, latitude, "telefon" + (accuracy >= 0 ? ", ±" + Math.round(accuracy) + " m" : ""));
+    }
+
+    function onPhonePositionFailed(reason) {
+      console.log("WorkField [WF-EXTENT-GNSS]: lokalizacja telefonu: " + reason);
+    }
+  }
   property bool sceneBorderless: false
   property double sceneTopMargin: SafeArea.margins.top
   property double sceneBottomMargin: SafeArea.margins.bottom

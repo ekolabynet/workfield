@@ -1723,6 +1723,48 @@ bool QfAppInterface::addXyzBasemap( const QString &name, const QString &url, int
   return true;
 }
 
+// WorkFieldGIS 09.12.2026 [WF-EXTENT-GNSS] — lokalizacja samego telefonu, niezależnie
+// od odbiornika ustawionego w aplikacji (Piotr 23:53: „także pozycji GPS z telefonu”).
+#include <QDateTime>
+#include <QGeoPositionInfoSource>
+#include <QTimer>
+
+bool QfAppInterface::requestPhonePosition( int timeoutMs )
+{
+  QGeoPositionInfoSource *source = qobject_cast<QGeoPositionInfoSource *>( mPhonePositionSource );
+  if ( !source )
+  {
+    source = QGeoPositionInfoSource::createDefaultSource( { { "desktopId", "ch.opengis.qfield" } }, this );
+    if ( !source )
+    {
+      QTimer::singleShot( 0, this, [this]() { emit phonePositionFailed( QStringLiteral( "system nie udostępnia lokalizacji" ) ); } );
+      return false;
+    }
+    mPhonePositionSource = source;
+    source->setPreferredPositioningMethods( QGeoPositionInfoSource::AllPositioningMethods );
+    connect( source, &QGeoPositionInfoSource::positionUpdated, this, [this]( const QGeoPositionInfo &info ) {
+      if ( !info.isValid() )
+        return;
+      const double accuracy = info.hasAttribute( QGeoPositionInfo::HorizontalAccuracy ) ? info.attribute( QGeoPositionInfo::HorizontalAccuracy ) : -1.0;
+      emit phonePositionReceived( info.coordinate().longitude(), info.coordinate().latitude(), accuracy );
+    } );
+    connect( source, qOverload<QGeoPositionInfoSource::Error>( &QGeoPositionInfoSource::errorOccurred ), this, [this]( QGeoPositionInfoSource::Error error ) {
+      emit phonePositionFailed( QStringLiteral( "błąd lokalizacji telefonu (kod %1)" ).arg( static_cast<int>( error ) ) );
+    } );
+  }
+  const QGeoPositionInfo last = source->lastKnownPosition( false );
+  if ( last.isValid() && last.timestamp().isValid() && last.timestamp().secsTo( QDateTime::currentDateTimeUtc() ) < 600 )
+  {
+    const double longitude = last.coordinate().longitude();
+    const double latitude = last.coordinate().latitude();
+    const double accuracy = last.hasAttribute( QGeoPositionInfo::HorizontalAccuracy ) ? last.attribute( QGeoPositionInfo::HorizontalAccuracy ) : -1.0;
+    QTimer::singleShot( 0, this, [this, longitude, latitude, accuracy]() { emit phonePositionReceived( longitude, latitude, accuracy ); } );
+    return true;
+  }
+  source->requestUpdate( timeoutMs );
+  return true;
+}
+
 QVariantMap QfAppInterface::transformPointToProjectCrs( double x, double y, const QString &fromAuthid ) const
 {
   QVariantMap result;

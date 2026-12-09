@@ -1318,6 +1318,9 @@ Drawer {
         if (c.x !== undefined) {
           // extent oczekuje QgsRectangle - Qt.rect() daje QRectF i nie przechodzi
           mapCanvas.mapSettings.setExtentFromPoints([GeometryUtils.point(c.x - s, c.y - s), GeometryUtils.point(c.x + s, c.y + s)]);
+          // [WF-EXTENT-GNSS] środek znany (GNSS albo widok w Polsce) — okno nie czeka na pozycję
+          if (!dashBoard.pendingBlankCenter.span)
+            mainWindow.extentWaitsForPosition = false;
         }
       }
     }
