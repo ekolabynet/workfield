@@ -44,6 +44,9 @@ Page {
   property alias cameraRotationOffset: registry.cameraRotationOffset
   property alias showScaleBar: registry.showScaleBar
   property alias showZoomControls: registry.showZoomControls
+  // [WF-SIDE-BUTTONS] 10.12.2026 — lupa w lewej kolumnie, dymek ostrzeżeń w prawej
+  property alias showSearchButton: registry.showSearchButton
+  property alias showProjectCheckBadge: registry.showProjectCheckBadge
   property alias fullScreenIdentifyView: registry.fullScreenIdentifyView
   property alias locatorKeepScale: registry.locatorKeepScale
   property alias autoOpenFormSingleIdentify: registry.autoOpenFormSingleIdentify
@@ -164,6 +167,10 @@ Page {
     property bool enableNavigation: false
     property bool showScaleBar: true
     property bool showZoomControls: false
+    // [WF-SIDE-BUTTONS] Piotr 10.12.2026: dymek ostrzeżeń domyślnie ukryty —
+    // ostrzeżenia są zawsze w menu → Naprawa projektu
+    property bool showSearchButton: true
+    property bool showProjectCheckBadge: false
     property bool fullScreenIdentifyView: false
     property bool locatorKeepScale: false
     property bool autoOpenFormSingleIdentify: true
@@ -221,6 +228,18 @@ Page {
       title: qsTr("Show zoom controls")
       description: ''
       settingAlias: "showZoomControls"
+      isVisible: true
+    }
+    ListElement {
+      title: qsTr("Przycisk wyszukiwania")
+      description: qsTr("Lupa jako najwyższy przycisk lewej kolumny.")
+      settingAlias: "showSearchButton"
+      isVisible: true
+    }
+    ListElement {
+      title: qsTr("Dymek ostrzeżeń projektu")
+      description: qsTr("Żółty dymek przy prawej krawędzi. Ostrzeżenia są zawsze w menu → Naprawa projektu.")
+      settingAlias: "showProjectCheckBadge"
       isVisible: true
     }
     ListElement {

@@ -3729,6 +3729,47 @@ ApplicationWindow {
       // WorkField 22.08: prawa szuflada (dane) jako okragla zebatka.
     }
 
+    // [WF-SIDE-BUTTONS] WorkFieldGIS 10.12.2026 — Piotr 08:33: lupa jako
+    // najwyższy przycisk lewej strony („wyszukiwanie z lewej jest bardziej
+    // potrzebne”). Spod górnej belki znika, więc nic jej już nie zasłania.
+    // Otwarte pole wyszukiwania nadal rozwija się u góry ekranu.
+    // [WF-SIDE-BUTTONS-2] zrzut 09:11: w kolumnie stała pod +/− ([WF-ZOOM-SIDE]
+    // stawia je nad kolumną). Teraz stoi nad tym, co jest najwyżej po lewej.
+    QfToolButton {
+      id: sideSearchButton
+      objectName: "sideSearchButton"
+      round: true
+      x: mainWindow.sceneLeftMargin + 4
+      y: (zoomToolbar.visible && zoomToolbar.onLeft ? zoomToolbar.y : lewaKolumnaNarzedzi.y) - height - 8
+      width: QfTheme.toolButtonSize
+      height: QfTheme.toolButtonSize
+      iconSource: QfTheme.getThemeVectorIcon("ic_baseline_search_white")
+      iconColor: QfTheme.mainOverlayColor
+      bgcolor: QfTheme.mainColor
+      visible: qfieldSettings.showSearchButton && !screenLocker.enabled && stateMachine.state !== 'measure' && locatorItem.state === "off"
+      onClicked: locatorItem.state = "on"
+      onPressAndHold: {
+        locatorSettings.open();
+        locatorSettings.focus = true;
+      }
+    }
+
+    // [WF-SIDE-BUTTONS] WorkFieldGIS 10.12.2026 — miejsce na żółty dymek
+    // ostrzeżeń: najwyższy przycisk prawej strony, na wysokości lupy z lewej.
+    // Dymek (QfKontrolaProjektu) siada tu sam; widoczny tylko z przełącznikiem
+    // „Dymek ostrzeżeń projektu” (domyślnie wyłączony). Pasek szybkiego zapisu
+    // omija to miejsce ([WF-QC-FIT] przegląda dzieci mapCanvasOverlays).
+    Item {
+      id: projectCheckBadgeSlot
+      objectName: "projectCheckBadgeSlot"
+      anchors.right: parent.right
+      anchors.rightMargin: mainWindow.sceneRightMargin + 4
+      y: sideSearchButton.y // [WF-SIDE-BUTTONS-2] na wysokości lupy
+      width: QfTheme.toolButtonSize
+      height: QfTheme.toolButtonSize
+      visible: kontrolaProjektu.badgeShown
+    }
+
     // [WF-ZOOM-SIDE] 23.10.2026 (Piotr 21:20): "ikony powiększenia trzeba
     // koniecznie przenieść, żeby nie kolidowały z Quick Capture". The zoom
     // buttons stood in the middle of the right edge — exactly where the Quick
@@ -3820,11 +3861,15 @@ ApplicationWindow {
       // a jego dzieci sa prawie zawsze niewidoczne — skurczyl sie do zera
       // i lupa wskoczyla pod belke terenowa.
       anchors.top: parent.top
-      // [WF-BAR-OFFSET] just under the real bottom edge of the top bar
-      anchors.topMargin: (mainWindow.dolBelkiZmiana >= 0 ? mainWindow.dolBelki(locatorItem.parent) : 0) + 8
+      // [WF-BAR-OFFSET] just under the real bottom edge of the top bar.
+      // [WF-SIDE-BUTTONS] `state` w wyrażeniu: odstęp liczy się na nowo przy
+      // każdym otwarciu, a nie tylko przy zmianie belki.
+      anchors.topMargin: (mainWindow.dolBelkiZmiana >= 0 && locatorItem.state !== "" ? mainWindow.dolBelki(locatorItem.parent) : 0) + 8
       anchors.leftMargin: mainWindow.sceneLeftMargin + 4
 
-      visible: !screenLocker.enabled && stateMachine.state !== 'measure'
+      // [WF-SIDE-BUTTONS] zamknięte pole nie stoi pod belką — otwiera je lupa
+      // z lewej kolumny (sideSearchButton)
+      visible: !screenLocker.enabled && stateMachine.state !== 'measure' && locatorItem.state === "on"
 
       onStateChanged: {
         if (state == "off") {
@@ -7912,6 +7957,7 @@ ApplicationWindow {
   QfKontrolaProjektu {
     id: kontrolaProjektu
     ekranDocelowy: ekranWyposazenia
+    badgeSlot: projectCheckBadgeSlot // [WF-SIDE-BUTTONS]
   }
 
   QfNaprawaProjektu {

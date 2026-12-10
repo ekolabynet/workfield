@@ -69,6 +69,13 @@ Item {
   //! Czy ostatnia kontrola cokolwiek znalazła
   readonly property bool czysto: braki.length === 0 && bledyDanych.length === 0
 
+  // [WF-SIDE-BUTTONS] WorkFieldGIS 10.12.2026 — dymek siada w miejscu podanym
+  // przez okno główne (prawa kolumna, na wysokości lupy). Bez miejsca stoi jak
+  // dotąd pod górną belką. Widoczny tylko z przełącznikiem w Ustawieniach
+  // (domyślnie wyłączony); ostrzeżenia są zawsze w menu → Naprawa projektu.
+  property Item badgeSlot: null
+  readonly property bool badgeShown: !czysto && typeof qfieldSettings !== "undefined" && qfieldSettings.showProjectCheckBadge === true
+
   signal sprawdzono(var braki)
 
   //! Ten sam katalog modułów, który widzi okno Wyposażenia.
@@ -287,14 +294,16 @@ Item {
     anchors.right: parent ? parent.right : undefined
     // [WF-BAR-OFFSET] just under the real bottom edge of the top bar (on the phone
     // the badge hid behind the two-row bar)
-    anchors.topMargin: (typeof mainWindow.dolBelki === "function" && mainWindow.dolBelkiZmiana >= 0 ? mainWindow.dolBelki(plakietka.parent) : mainWindow.sceneTopMargin) + 8
-    anchors.rightMargin: mainWindow.sceneRightMargin + 4
+    // [WF-SIDE-BUTTONS] w miejscu z prawej kolumny: bez odstępów
+    parent: kontrola.badgeSlot ? kontrola.badgeSlot : kontrola
+    anchors.topMargin: kontrola.badgeSlot ? 0 : (typeof mainWindow.dolBelki === "function" && mainWindow.dolBelkiZmiana >= 0 ? mainWindow.dolBelki(plakietka.parent) : mainWindow.sceneTopMargin) + 8
+    anchors.rightMargin: kontrola.badgeSlot ? 0 : mainWindow.sceneRightMargin + 4
 
     width: Theme.toolButtonSize
     height: Theme.toolButtonSize
     radius: width / 2
     color: Theme.warningColor
-    visible: !kontrola.czysto
+    visible: kontrola.badgeShown // [WF-SIDE-BUTTONS] było: !kontrola.czysto
     opacity: obszarPlakietki.pressed ? 0.7 : 1.0
 
     Image {
