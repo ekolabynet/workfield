@@ -142,7 +142,10 @@ ApplicationWindow {
                      ? belkaTerenowa : chromKomputera
     // Loader nie zawsze przejmuje wysokość elementu — a od niej zależy,
     // o ile okno zsunie zawartość pod nagłówek
-    height: item ? item.height : 0
+    // [WF-TOPBAR-SOLID] 10.12.2026 — implicitHeight, nie height. Jawna wysokość
+    // Loadera ściskała belkę do 0 px na starcie (ekran powitalny), a w Qt6 to
+    // zrywa jej wiązanie: belka rysowała się, ale „miała” 0 px (pomiar 14:04).
+    height: item ? item.implicitHeight : 0
   }
 
   Component {
@@ -150,6 +153,7 @@ ApplicationWindow {
 
     QfDesktopChrome {
       akcje: wfAkcje
+      implicitHeight: 30 // [WF-TOPBAR-SOLID] nagłówek bierze implicitHeight; na pulpicie bez zmian
       ekranStartowy: welcomeScreen.visible
     }
   }
@@ -164,8 +168,19 @@ ApplicationWindow {
     // warstwa, dolny: uklad wspolrzednych i jakosc pozycji. Ikony "polek"
     // zniknely — lewa dublowala okragly hamburger, prawa nie miala pary;
     // ich role przejely okragle przyciski po bokach mapy.
-    height: visible ? Math.max(64, belkaKolumna.implicitHeight + 16) + mainWindow.sceneTopMargin : 0
+    // [WF-TOPBAR-SOLID] implicitHeight zamiast height — patrz Loader nagłówka
+    // [WF-TOPBAR-SLIM] 10.12.2026 (Piotr 14:27: niższa belka) — było max(64, … + 16)
+    implicitHeight: visible ? Math.max(48, belkaKolumna.implicitHeight + 6) + mainWindow.sceneTopMargin : 0
     topPadding: mainWindow.sceneTopMargin
+    onImplicitHeightChanged: {
+      if (implicitHeight > 0)
+        mainWindow.topBarInset = implicitHeight;
+    }
+    // [WF-TOPBAR-SOLID] Piotr 14:06: belka przestaje pływać — kryjące tło na
+    // całą szerokość, razem z pasem paska systemu.
+    background: Rectangle {
+      color: Theme.toolButtonBackgroundColor
+    }
     // WorkField 22.08: sama belka jest przezroczysta — teal niesie kazdy
     // wiersz osobno. Dzieki temu tresc nie moze "wyjsc poza pasek":
     // tlo jest wielkosci tekstu, a nie odwrotnie.
@@ -181,7 +196,7 @@ ApplicationWindow {
 
       Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: wierszGorny.implicitHeight + 8
+        Layout.preferredHeight: wierszGorny.implicitHeight + 2 // [WF-TOPBAR-SLIM] było + 8
         // WorkField 23.08.2026 — ciemny teal (#00463c), ten sam co tlo
         // przyciskow na mapie. mainColor (#00695c) byl jasniejszy i belka
         // odcinala sie od reszty interfejsu zamiast do niej nalezec.
@@ -191,7 +206,7 @@ ApplicationWindow {
       RowLayout {
         id: wierszGorny
         anchors.fill: parent
-        anchors.margins: 4
+        anchors.margins: 1 // [WF-TOPBAR-SLIM] było 4
         spacing: 10
 
         // WorkField 17.09.2026 — nazwa projektu USUNIETA, na jej miejsce
@@ -264,8 +279,8 @@ ApplicationWindow {
         // jest nietrafialny. Tyle samo mają kafle paska szybkiego przechwytu.
         QfToolButton {
           Layout.alignment: Qt.AlignVCenter
-          width: 44
-          height: 44
+          width: 40 // [WF-TOPBAR-SLIM] było 44
+          height: 40
           padding: 0
           round: true
 
@@ -298,17 +313,24 @@ ApplicationWindow {
       }
       }
 
+      // [WF-TOPBAR-SLIM] Piotr 14:27: „delikatna separacja linią między
+      // wierszem warstw i współrzędnych”
       Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: wierszDolny.implicitHeight + 8
-        Layout.topMargin: 3
+        Layout.preferredHeight: 1
+        color: Qt.rgba(1, 1, 1, 0.18)
+      }
+
+      Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: wierszDolny.implicitHeight + 4 // [WF-TOPBAR-SLIM] było + 8 i odstęp 3
         color: Theme.toolButtonBackgroundColor
         radius: 6
 
       RowLayout {
         id: wierszDolny
         anchors.fill: parent
-        anchors.margins: 4
+        anchors.margins: 2 // [WF-TOPBAR-SLIM] było 4
         spacing: 6
 
         Text {
@@ -1212,6 +1234,11 @@ ApplicationWindow {
   }
   property bool sceneBorderless: false
   property double sceneTopMargin: SafeArea.margins.top
+  // [WF-TOPBAR-SOLID] 10.12.2026 — na telefonie mapa zaczyna się pod belką.
+  // topBarInset: ostatnia niezerowa wysokość belki; nie spada do 0, gdy belkę
+  // zasłania pełnoekranowy ekran (Warstwy, Ustawienia), więc mapa nie skacze.
+  readonly property bool solidTopBar: Qt.platform.os === "android" || Qt.platform.os === "ios"
+  property real topBarInset: 0
   property double sceneBottomMargin: SafeArea.margins.bottom
   property double sceneLeftMargin: SafeArea.margins.left
   property double sceneRightMargin: SafeArea.margins.right
@@ -1955,6 +1982,7 @@ ApplicationWindow {
 
     /* Placement and size. Share right anchor with featureForm */
     anchors.top: parent.top
+    anchors.topMargin: mainWindow.solidTopBar ? mainWindow.topBarInset : 0 // [WF-TOPBAR-SOLID]
     anchors.left: parent.left
     // WorkField 25.09.2026 — SZUFLADA WSUWA SIĘ NAD MAPĘ.
     //
@@ -3429,7 +3457,7 @@ ApplicationWindow {
 
       visible: titleDecoration.text != ''
       anchors.top: parent.top
-      anchors.topMargin: mainWindow.sceneTopMargin + 4
+      anchors.topMargin: (mainWindow.solidTopBar ? 0 : mainWindow.sceneTopMargin) + 4 // [WF-TOPBAR-SOLID]
       anchors.left: parent.left
       anchors.leftMargin: 56 + mainWindow.sceneLeftMargin
       anchors.right: parent.right
@@ -3918,7 +3946,8 @@ ApplicationWindow {
       // WorkField 22.08: na Androidzie okno ma ExpandedClientAreaHint, wiec
       // mapa siega pod belke terenowa. Odstep bierzemy z jej faktycznej
       // wysokosci, zeby nadazyl za zmiana liczby wierszy w naglowku.
-      topPadding: (mainWindow.header ? mainWindow.header.height : mainWindow.sceneTopMargin) + 4
+      // [WF-TOPBAR-SOLID] na telefonie mapa jest już pod belką — bez doliczania
+      topPadding: (mainWindow.solidTopBar ? 0 : (mainWindow.header ? mainWindow.header.height : mainWindow.sceneTopMargin)) + 4
       leftPadding: mainWindow.sceneLeftMargin + 4
       spacing: 4
 
@@ -7954,7 +7983,8 @@ ApplicationWindow {
     const h = mainWindow.header;
     if (!h || !item || !(h.height > 0))
       return mainWindow.sceneTopMargin;
-    return Math.max(mainWindow.sceneTopMargin, h.mapToItem(item, 0, h.height).y);
+    // [WF-TOPBAR-SOLID] na telefonie mapa jest pod belką: pas systemu już zakryty
+    return Math.max(mainWindow.solidTopBar ? 0 : mainWindow.sceneTopMargin, h.mapToItem(item, 0, h.height).y);
   }
 
   function wlozOpisKsztaltu(model) {
