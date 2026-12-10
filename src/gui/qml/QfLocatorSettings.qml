@@ -12,6 +12,9 @@ QfPopup {
   id: popup
 
   property alias locatorFiltersModel: locatorfiltersList.model
+  // WorkFieldGIS 10.12.2026 [WF-SEARCH-UI] — opisy kategorii jak w reszcie
+  // Ustawień: tylko z włączonym „Pokazuj objaśnienia pod pozycjami”.
+  readonly property bool showDescriptions: typeof qfieldSettings === "undefined" || qfieldSettings.pokazujObjasnienia === true
 
   width: Math.min(400, mainWindow.width - QfTheme.popupScreenEdgeHorizontalMargin)
   x: (parent.width - width) / 2
@@ -32,7 +35,7 @@ QfPopup {
     padding: 5
     header: QfPageHeader {
       id: pageHeader
-      title: qsTr("Search Bar Settings")
+      title: qsTr("Kategorie wyszukiwania") // [WF-SEARCH-UI-2] było: Search Bar Settings (ucięte)
 
       showBackButton: false
       showApplyButton: false
@@ -79,6 +82,7 @@ QfPopup {
               wrapMode: Text.WordWrap
             }
             Text {
+              visible: popup.showDescriptions // [WF-SEARCH-UI]
               Layout.fillWidth: true
               bottomPadding: 5
               text: Description
@@ -87,7 +91,7 @@ QfPopup {
               wrapMode: Text.WordWrap
             }
             Text {
-              visible: Default ? false : true
+              visible: popup.showDescriptions && !Default // [WF-SEARCH-UI] było: Default ? false : true
               Layout.fillWidth: true
               bottomPadding: 5
               text: qsTr('When disabled, this locator filter can still be used by typing the prefix %1 in the search bar.').arg('<b>' + Prefix + '</b>')
@@ -96,8 +100,21 @@ QfPopup {
               wrapMode: Text.WordWrap
             }
             CheckBox {
+              id: defaultCheckBox
               Layout.fillWidth: true
               topPadding: 5
+              // [WF-SEARCH-UI-2] WorkFieldGIS 10.12.2026 — napis w barwie motywu;
+              // styl Material dawał ciemny tekst na ciemnym tle.
+              contentItem: Text {
+                leftPadding: defaultCheckBox.indicator && !defaultCheckBox.mirrored ? defaultCheckBox.indicator.width + defaultCheckBox.spacing : 0
+                rightPadding: defaultCheckBox.indicator && defaultCheckBox.mirrored ? defaultCheckBox.indicator.width + defaultCheckBox.spacing : 0
+                text: defaultCheckBox.text
+                font: defaultCheckBox.font
+                color: QfTheme.mainTextColor
+                textFormat: Text.StyledText
+                wrapMode: Text.WordWrap
+                verticalAlignment: Text.AlignVCenter
+              }
               bottomPadding: 5
               text: qsTr('Enable %1 locator by default').arg('<b>' + Name + '</b>')
               font: QfTheme.tipFont

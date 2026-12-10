@@ -15,6 +15,9 @@ Item {
   property QfLocatorModelSuperBridge locatorBridge
 
   property bool showAvailableSearchDescription: true
+  // WorkFieldGIS 10.12.2026 [WF-SEARCH-UI] — pod pustym otwartym polem link
+  // do ustawień wyszukiwania. Domyślnie wyłączony, jak w upstreamie.
+  property bool showSettingsLink: false
   property bool searchFieldVisible: searchField.visible
   property alias locatorFiltersModel: locatorFilters
 
@@ -320,6 +323,40 @@ Item {
     onPressAndHold: {
       locatorSettings.open();
       locatorSettings.focus = true;
+    }
+  }
+
+  // [WF-SEARCH-UI] WorkFieldGIS 10.12.2026 — Piotr 10:29: „w otwieranym polu
+  // wyszukiwania zostawiamy tylko pod nim link do ustawień”.
+  Rectangle {
+    id: settingsLink
+    objectName: "locatorSettingsLink"
+    z: 1
+    visible: locatorItem.showSettingsLink && searchFieldRect.visible && searchField.displayText === ''
+    anchors.top: searchFieldRect.bottom
+    anchors.topMargin: 6
+    anchors.left: searchFieldRect.left
+    anchors.leftMargin: 12
+    width: settingsLinkText.implicitWidth + 28
+    height: settingsLinkText.implicitHeight + 14
+    radius: height / 2
+    color: QfTheme.controlBackgroundColor
+
+    Text {
+      id: settingsLinkText
+      anchors.centerIn: parent
+      text: qsTr("Ustawienia wyszukiwania")
+      font.pointSize: QfTheme.tipFont.pointSize
+      font.underline: true
+      color: QfTheme.mainTextColor
+    }
+
+    MouseArea {
+      anchors.fill: parent
+      onClicked: {
+        locatorSettings.open();
+        locatorSettings.focus = true;
+      }
     }
   }
 

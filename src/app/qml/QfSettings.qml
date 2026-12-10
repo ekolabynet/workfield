@@ -588,6 +588,35 @@ Page {
             settingsModel: canvasSettingsModel
             rowDelegate: listItem
           }
+          // [WF-SEARCH-UI] WorkFieldGIS 10.12.2026 — Piotr 10:29: kategorie
+          // wyszukiwania ustawia się tutaj, a nie w samym polu wyszukiwania.
+          RowLayout {
+            visible: page.kategoria === "mapaRysowanie"
+            Layout.fillWidth: true
+            Layout.leftMargin: 20
+            Layout.rightMargin: 20
+            Layout.topMargin: 5
+            Layout.bottomMargin: 5
+            spacing: 10
+
+            Label {
+              Layout.fillWidth: true
+              text: qsTr("Kategorie wyszukiwania")
+              font: QfTheme.defaultFont
+              color: QfTheme.mainTextColor
+              wrapMode: Text.WordWrap
+            }
+
+            QfButton {
+              leftPadding: 10
+              rightPadding: 10
+              text: qsTr("Ustaw…")
+              onClicked: {
+                locatorSettings.open();
+                locatorSettings.focus = true;
+              }
+            }
+          }
           QfSettingsDigitizing {
             // Trzy wpisy nie zasluguja na wlasna kategorie — jada razem z mapa.
             visible: page.kategoria === "mapaRysowanie"

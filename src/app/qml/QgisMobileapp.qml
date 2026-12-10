@@ -3852,6 +3852,11 @@ ApplicationWindow {
       objectName: "locatorItem"
 
       locatorBridge: locatorBridge
+      // [WF-SEARCH-UI] 10.12.2026 — Piotr 10:29: po otwarciu pola rozwijała się
+      // lista kategorii z pełnymi opisami. Zostaje sam link do ustawień;
+      // kategorie ustawia się w Ustawieniach → mapa.
+      showAvailableSearchDescription: false
+      showSettingsLink: true
 
       // WorkField 22.08: dwie ikony upstreamu (menu i wyszukiwarka) stoja
       // teraz jedna pod druga przy lewej krawedzi, pod belka terenowa
@@ -3871,7 +3876,18 @@ ApplicationWindow {
       // z lewej kolumny (sideSearchButton)
       visible: !screenLocker.enabled && stateMachine.state !== 'measure' && locatorItem.state === "on"
 
+      // [WF-SEARCH-POS] drugi pomiar, gdy klawiatura zdąży wyjechać
+      Timer {
+        id: searchPositionTimer
+        interval: 1200
+        onTriggered: mainWindow.logSearchPosition("po 1,2 s")
+      }
+
       onStateChanged: {
+        if (state == "on") {
+          Qt.callLater(mainWindow.logSearchPosition, "otwarte");
+          searchPositionTimer.restart();
+        }
         if (state == "off") {
           focus = false;
           if (featureListForm.visible) {
@@ -7919,6 +7935,16 @@ ApplicationWindow {
    * obiekt narysowany zaraz po kształcie odziedziczyłby cudze
    * parametry, a to byłoby gorsze niż brak zapisu: nieprawdziwe.
    */
+  //! [WF-SEARCH-POS] 10.12.2026 — where the open search field really stands,
+  //! in window coordinates, next to the bottom edge of the top bar (Piotr 10:29,
+  //! phone: the field lay under the bar).
+  function logSearchPosition(when) {
+    const h = mainWindow.header;
+    const p = locatorItem.mapToItem(null, 0, 0);
+    const hb = h ? h.mapToItem(null, 0, h.height) : null;
+    console.log("WorkField [WF-SEARCH-POS] " + when + ": pole y=" + Math.round(p.y) + " (okno), dół belki=" + (hb ? Math.round(hb.y) : "brak") + ", belka h=" + (h ? Math.round(h.height) : -1) + ", topMargin=" + Math.round(locatorItem.anchors.topMargin) + ", sceneTopMargin=" + Math.round(mainWindow.sceneTopMargin) + ", okno " + Math.round(mainWindow.width) + "×" + Math.round(mainWindow.height));
+  }
+
   //! [WF-BAR-OFFSET] Bottom edge of the top bar in the coordinates of `item`.
   //! Measured, not computed from header.height: on the phone the map runs under
   //! the two-row bar and the search and the project badge hid behind it.
