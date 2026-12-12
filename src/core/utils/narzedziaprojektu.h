@@ -411,6 +411,14 @@ class NarzedziaProjektu : public QObject
     Q_INVOKABLE QVariantMap replaceFieldValues( QgsVectorLayer *layer, const QString &fieldName, const QStringList &fromValues, const QString &toValue );
 
     /**
+     * [WF-LAYER-TABLE] 12.12.2026 — the text of the compact attribute table in
+     * one read, without geometry: { columns: [{name, label}], rows: [{fid,
+     * values: [text, …]}], total, truncated }. Values formatted as in the form
+     * (value maps, dates); hidden fields left out; at most \a limit rows.
+     */
+    Q_INVOKABLE QVariantMap layerTableData( QgsVectorLayer *layer, int limit = 20000 ) const;
+
+    /**
      * IMPORT warstwy wektorowej DO bazy projektu — decyzja z 21.08.2026.
      *
      * "Dodaj z pliku" na Androidzie PODPINA plik tam, gdzie lezy, zamiast go

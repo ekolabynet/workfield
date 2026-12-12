@@ -68,6 +68,9 @@
 #include <qgsdefaultvalue.h>
 #include <qgseditformconfig.h>
 #include <qgseditorwidgetsetup.h>
+#include <qgsapplication.h>           // [WF-LAYER-TABLE]
+#include <qgsfieldformatter.h>        // [WF-LAYER-TABLE]
+#include <qgsfieldformatterregistry.h> // [WF-LAYER-TABLE]
 #include <qgsexpressioncontextutils.h>
 #include <qgsfieldconstraints.h>
 #include <qgsgeometry.h>
@@ -1319,6 +1322,92 @@ QVariantMap NarzedziaProjektu::replaceFieldValues( QgsVectorLayer *layer, const 
   result.insert( QStringLiteral( "zmienione" ), fids.size() );
   result.insert( QStringLiteral( "kopia" ), snapshot.value( QStringLiteral( "sciezka" ) ) );
   qCWarning( wfgCrs, "WorkField [WF-VALUE-UNIFY]: %s", qPrintable( text ) );
+  return result;
+}
+
+// [WF-LAYER-TABLE] 12.12.2026 — the text of the compact attribute table (Frontowa,
+// T7). One pass over the layer without geometry; the photos and map thumbnails
+// are loaded by the window only for the rows on screen.
+QVariantMap NarzedziaProjektu::layerTableData( QgsVectorLayer *layer, int limit ) const
+{
+  QVariantMap result;
+  QVariantList columns;
+  QVariantList rows;
+  if ( !layer )
+  {
+    result.insert( QStringLiteral( "columns" ), columns );
+    result.insert( QStringLiteral( "rows" ), rows );
+    return result;
+  }
+
+  struct Column
+  {
+      int index = -1;
+      QgsFieldFormatter *formatter = nullptr;
+      QVariantMap config;
+      QVariant cache;
+  };
+  QVector<Column> used;
+  QgsAttributeList attributes;
+  QgsFieldFormatterRegistry *registry = QgsApplication::fieldFormatterRegistry();
+  const QgsFields fields = layer->fields();
+  for ( int i = 0; i < fields.count(); ++i )
+  {
+    const QgsEditorWidgetSetup setup = layer->editorWidgetSetup( i );
+    if ( setup.type() == QLatin1String( "Hidden" ) )
+      continue;
+    Column column;
+    column.index = i;
+    column.formatter = registry ? registry->fieldFormatter( setup.type() ) : nullptr;
+    column.config = setup.config();
+    if ( column.formatter )
+      column.cache = column.formatter->createCache( layer, i, column.config );
+    used << column;
+    attributes << i;
+    QVariantMap entry;
+    entry.insert( QStringLiteral( "name" ), fields.at( i ).name() );
+    entry.insert( QStringLiteral( "label" ), layer->attributeDisplayName( i ) );
+    columns << entry;
+  }
+
+  QgsFeatureRequest request;
+  request.setFlags( Qgis::FeatureRequestFlag::NoGeometry );
+  request.setSubsetOfAttributes( attributes );
+  if ( limit > 0 )
+    request.setLimit( limit + 1 );
+  QgsFeatureIterator iterator = layer->getFeatures( request );
+  QgsFeature feature;
+  bool truncated = false;
+  while ( iterator.nextFeature( feature ) )
+  {
+    if ( limit > 0 && rows.size() >= limit )
+    {
+      truncated = true;
+      break;
+    }
+    QVariantList values;
+    values.reserve( used.size() );
+    for ( const Column &column : std::as_const( used ) )
+    {
+      const QVariant value = feature.attribute( column.index );
+      if ( QgsVariantUtils::isNull( value ) )
+        values << QString();
+      else if ( column.formatter )
+        values << column.formatter->representValue( layer, column.index, column.config, column.cache, value );
+      else
+        values << value.toString();
+    }
+    QVariantMap row;
+    row.insert( QStringLiteral( "fid" ), feature.id() );
+    row.insert( QStringLiteral( "values" ), values );
+    rows << row;
+  }
+
+  result.insert( QStringLiteral( "columns" ), columns );
+  result.insert( QStringLiteral( "rows" ), rows );
+  result.insert( QStringLiteral( "total" ), layer->featureCount() );
+  result.insert( QStringLiteral( "truncated" ), truncated );
+  qCWarning( wfgCrs, "WorkField [WF-LAYER-TABLE]: %s — %lld rows, %lld columns", qPrintable( layer->name() ), static_cast<long long>( rows.size() ), static_cast<long long>( columns.size() ) );
   return result;
 }
 
