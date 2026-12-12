@@ -346,6 +346,16 @@ class QfLayerUtils : public QObject
 
     static Q_INVOKABLE QVariantList colorRampNames();
 
+    /**
+     * [WF-RAMPS] 12.12.2026 — families of colour ramps, like cpt-city in QGIS:
+     * "Wszystkie" first, then ours, ColorBrewer, the paletteer families and the
+     * QGIS style library (when it has ramps).
+     */
+    static Q_INVOKABLE QVariantList colorRampFamilies();
+
+    //! [WF-RAMPS] the ramp names of one family ("Wszystkie" = colorRampNames())
+    static Q_INVOKABLE QVariantList colorRampNamesInFamily( const QString &family );
+
     //! \a count kolorow rozlozonych rowno na rampie — do paska podgladu w QML.
     static Q_INVOKABLE QVariantList colorRampPreview( const QString &rampName, int count = 12 );
 
@@ -363,6 +373,13 @@ class QfLayerUtils : public QObject
 
     //! Toggles rendering of the category at \a categoryIndex.
     static Q_INVOKABLE void setCategoryVisible( QgsVectorLayer *layer, int categoryIndex, bool visible );
+
+    /**
+     * [WF-CATEGORY-SHAPE] 12.12.2026 — sets the marker shape (Qgis::MarkerShape)
+     * of category \a categoryIndex of a categorized or graduated renderer;
+     * -1 = every category and the source symbol (used for new categories).
+     */
+    static Q_INVOKABLE void setCategoryMarkerShape( QgsVectorLayer *layer, int categoryIndex, int shape );
 
     static Q_INVOKABLE int symbolType( QgsVectorLayer *layer );
 

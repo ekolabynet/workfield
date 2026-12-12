@@ -36,6 +36,47 @@ QfWindowFrame {
   property int symbolKind: -1
   property int currentStrokeStyle: -1
   property int currentMarkerShape: -1
+  //! [WF-CATEGORY-SHAPE] 12.12.2026 — marker shapes offered for categories
+  //! (Qgis::MarkerShape: 0 square, 4 triangle, 8 circle, 9 cross, 6 star)
+  readonly property var markerShapeChoices: [{
+      "s": 0,
+      "n": qsTr("Kwadrat")
+    }, {
+      "s": 4,
+      "n": qsTr("Trójkąt")
+    }, {
+      "s": 8,
+      "n": qsTr("Koło")
+    }, {
+      "s": 9,
+      "n": qsTr("Krzyż")
+    }, {
+      "s": 6,
+      "n": qsTr("Gwiazda")
+    }]
+
+  function markerShapeName(shape) {
+    for (let i = 0; i < markerShapeChoices.length; i++)
+      if (markerShapeChoices[i].s === shape)
+        return markerShapeChoices[i].n;
+    return qsTr("Kształt");
+  }
+
+  function nextMarkerShape(shape) {
+    for (let i = 0; i < markerShapeChoices.length; i++)
+      if (markerShapeChoices[i].s === shape)
+        return markerShapeChoices[(i + 1) % markerShapeChoices.length].s;
+    return markerShapeChoices[0].s;
+  }
+
+  function setCategoryShape(categoryIndex, shape) {
+    if (!styleTargetLayer)
+      return;
+    LayerUtils.setCategoryMarkerShape(styleTargetLayer, categoryIndex, shape);
+    categoryEntries = LayerUtils.rendererCategories(styleTargetLayer);
+    if (styleTargetMapLayer)
+      projectInfo.saveLayerStyle(styleTargetMapLayer);
+  }
   property bool categoriesVisible: false
   property var categoryEntries: []
   property real strokeWidthValue: 0
@@ -450,6 +491,8 @@ QfWindowFrame {
 
   //! WorkField: rampa uzywana przy zakladaniu i przemalowywaniu klasyfikacji
   property string pendingRamp: "Turbo"
+  //! [WF-RAMPS] 12.12.2026 — the family that narrows the ramp list (like cpt-city)
+  property string rampFamily: "Wszystkie"
   //! WorkField: stan znaczników wierzchołka, odświeżany po każdej zmianie.
   property var vertexCfg: ({
       "present": false,
@@ -1612,6 +1655,31 @@ QfWindowFrame {
               }
             }
 
+            // [WF-RAMPS] 12.12.2026 (Piotr 19:50: „podziel na rodziny, jak cpt-city”)
+            RowLayout {
+              Layout.fillWidth: true
+              Layout.leftMargin: 8
+              Layout.rightMargin: 8
+              spacing: 6
+              visible: trybWidoku === "categorized" || trybWidoku === "graduated"
+
+              Text {
+                Layout.preferredWidth: 52
+                text: qsTr("Rodzina")
+                font: Theme.defaultFont
+                color: Theme.mainTextColor
+              }
+
+              ComboBox {
+                id: rampFamilyCombo
+                Layout.fillWidth: true
+                font: Theme.defaultFont
+                model: LayerUtils.colorRampFamilies()
+                currentIndex: Math.max(0, model.indexOf(rampFamily))
+                onActivated: rampFamily = currentText
+              }
+            }
+
             // WorkField 19.08.2026: wybor rampy kolorow. Rampa jest AUTOMATEM —
             // daje sensowny start przy kilkudziesieciu kategoriach; pojedyncze
             // kategorie poprawia sie potem paleta Materialize.
@@ -1634,7 +1702,7 @@ QfWindowFrame {
 
                             Layout.fillWidth: true
                             font: Theme.defaultFont
-                            model: LayerUtils.colorRampNames()
+                            model: LayerUtils.colorRampNamesInFamily(rampFamily)
                             currentIndex: Math.max(0, model.indexOf(pendingRamp))
 
                             // WorkField 19.08.2026: nazwa rampy nic nie mowi o tym, jak
@@ -2030,6 +2098,36 @@ QfWindowFrame {
               color: Theme.mainTextColor
             }
 
+            // [WF-CATEGORY-SHAPE] 12.12.2026 (Frontowa, T4: „przy Kategoria nie da
+            // się wybrać symbolu”) — one shape for every category of a point layer
+            Flow {
+              Layout.fillWidth: true
+              Layout.leftMargin: 4
+              spacing: 6
+              visible: rodzajStylu === 0
+
+              Text {
+                height: 32
+                verticalAlignment: Text.AlignVCenter
+                text: qsTr("Kształt wszystkich:")
+                font: Theme.tipFont
+                color: Theme.mainTextColor
+              }
+
+              Repeater {
+                model: markerShapeChoices
+
+                delegate: QfButton {
+                  required property var modelData
+                  text: modelData.n
+                  font.pointSize: Theme.tinyFont.pointSize
+                  bgcolor: Theme.controlBackgroundAlternateColor
+                  color: Theme.mainTextColor
+                  onClicked: setCategoryShape(-1, modelData.s)
+                }
+              }
+            }
+
             ListView {
               id: categoryList
 
@@ -2080,6 +2178,17 @@ QfWindowFrame {
                         });
                       }
                     }
+                  }
+
+                  // [WF-CATEGORY-SHAPE] the shape of this category; a tap gives the next one
+                  QfButton {
+                    visible: rodzajStylu === 0
+                    Layout.preferredWidth: 84
+                    text: markerShapeName(modelData.shape)
+                    font.pointSize: Theme.tinyFont.pointSize
+                    bgcolor: Theme.controlBackgroundAlternateColor
+                    color: Theme.mainTextColor
+                    onClicked: setCategoryShape(index, nextMarkerShape(modelData.shape))
                   }
 
                   Text {
