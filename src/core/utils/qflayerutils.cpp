@@ -1797,12 +1797,43 @@ QVariantList QfLayerUtils::layerFields( QgsVectorLayer *layer )
   return result;
 }
 
+// [WF-SYMBOL-INHERIT] 12.12.2026 (Piotr 20:42: „rozmiar symbolu w widoku kategorii
+// się gubi”) — the symbol the layer has now, as the template for the next style:
+// the single symbol, or the source symbol (or the first class) of categories and
+// ranges; the QGIS default only when there is nothing to take over.
+static QgsSymbol *templateSymbolOf( QgsVectorLayer *layer )
+{
+  if ( !layer )
+    return nullptr;
+  const QgsFeatureRenderer *current = layer->renderer();
+  if ( const QgsSingleSymbolRenderer *single = dynamic_cast<const QgsSingleSymbolRenderer *>( current ) )
+  {
+    if ( single->symbol() )
+      return single->symbol()->clone();
+  }
+  else if ( const QgsCategorizedSymbolRenderer *categorized = dynamic_cast<const QgsCategorizedSymbolRenderer *>( current ) )
+  {
+    if ( categorized->sourceSymbol() )
+      return categorized->sourceSymbol()->clone();
+    if ( !categorized->categories().isEmpty() && categorized->categories().first().symbol() )
+      return categorized->categories().first().symbol()->clone();
+  }
+  else if ( const QgsGraduatedSymbolRenderer *graduated = dynamic_cast<const QgsGraduatedSymbolRenderer *>( current ) )
+  {
+    if ( graduated->sourceSymbol() )
+      return graduated->sourceSymbol()->clone();
+    if ( !graduated->ranges().isEmpty() && graduated->ranges().first().symbol() )
+      return graduated->ranges().first().symbol()->clone();
+  }
+  return QgsSymbol::defaultSymbol( layer->geometryType() );
+}
+
 void QfLayerUtils::setSingleSymbolRenderer( QgsVectorLayer *layer )
 {
   if ( !layer )
     return;
 
-  std::unique_ptr<QgsSymbol> symbol( QgsSymbol::defaultSymbol( layer->geometryType() ) );
+  std::unique_ptr<QgsSymbol> symbol( templateSymbolOf( layer ) ); // [WF-SYMBOL-INHERIT]
   if ( !symbol )
     return;
 
@@ -2364,13 +2395,15 @@ bool QfLayerUtils::setCategorizedRenderer( QgsVectorLayer *layer, const QString 
   } );
 
   std::unique_ptr<QgsColorRamp> ramp( rampByName( rampName ) );
+  // [WF-SYMBOL-INHERIT] every category starts from the current symbol (size, shape)
+  std::unique_ptr<QgsSymbol> pattern( templateSymbolOf( layer ) );
 
   QgsCategoryList categories;
   const int count = sortedValues.size();
   int i = 0;
   for ( const QVariant &value : std::as_const( sortedValues ) )
   {
-    std::unique_ptr<QgsSymbol> symbol( QgsSymbol::defaultSymbol( layer->geometryType() ) );
+    std::unique_ptr<QgsSymbol> symbol( pattern ? pattern->clone() : QgsSymbol::defaultSymbol( layer->geometryType() ) );
     if ( !symbol )
       continue;
 
@@ -2384,7 +2417,10 @@ bool QfLayerUtils::setCategorizedRenderer( QgsVectorLayer *layer, const QString 
   if ( categories.isEmpty() )
     return false;
 
-  layer->setRenderer( new QgsCategorizedSymbolRenderer( fieldName, categories ) );
+  QgsCategorizedSymbolRenderer *categorized = new QgsCategorizedSymbolRenderer( fieldName, categories );
+  if ( pattern )
+    categorized->setSourceSymbol( pattern.release() ); // [WF-SYMBOL-INHERIT] for new categories
+  layer->setRenderer( categorized );
   layer->triggerRepaint();
   emit layer->styleChanged();
   return true;
@@ -2399,9 +2435,9 @@ bool QfLayerUtils::setGraduatedRenderer( QgsVectorLayer *layer, const QString &f
   if ( fieldIndex < 0 || !layer->fields().at( fieldIndex ).isNumeric() )
     return false;
 
+  // [WF-SYMBOL-INHERIT] the template is read before the renderer is replaced
+  std::unique_ptr<QgsSymbol> symbol( templateSymbolOf( layer ) );
   std::unique_ptr<QgsGraduatedSymbolRenderer> renderer( new QgsGraduatedSymbolRenderer( fieldName ) );
-
-  std::unique_ptr<QgsSymbol> symbol( QgsSymbol::defaultSymbol( layer->geometryType() ) );
   if ( !symbol )
     return false;
   renderer->setSourceSymbol( symbol.release() );
@@ -2643,6 +2679,11 @@ QVariantMap QfLayerUtils::labelSettings( QgsVectorLayer *layer )
   result.insert( QStringLiteral( "color" ), format.color() );
   result.insert( QStringLiteral( "bufferEnabled" ), format.buffer().enabled() );
   result.insert( QStringLiteral( "bufferColor" ), format.buffer().color() );
+  // [WF-LABEL-DISTANCE] the distance and how it was set
+  const QVariant percent = layer->customProperty( QStringLiteral( "workfield/labelDistancePercent" ) );
+  result.insert( QStringLiteral( "distance" ), settings.dist );
+  result.insert( QStringLiteral( "distanceMode" ), percent.isValid() ? QStringLiteral( "pct" ) : ( settings.distUnits == Qgis::RenderUnit::Pixels ? QStringLiteral( "px" ) : QStringLiteral( "other" ) ) );
+  result.insert( QStringLiteral( "distancePercent" ), percent.isValid() ? percent.toDouble() : 0.0 );
 
   return result;
 }
@@ -2701,6 +2742,36 @@ bool QfLayerUtils::setLabelSize( QgsVectorLayer *layer, double size )
   format.setSize( size );
   format.setSizeUnit( Qgis::RenderUnit::Points );
   settings.setFormat( format );
+  // [WF-LABEL-DISTANCE] a distance given in % of the label size follows the size
+  const QVariant percent = layer->customProperty( QStringLiteral( "workfield/labelDistancePercent" ) );
+  if ( percent.isValid() )
+  {
+    settings.dist = percent.toDouble() / 100.0 * size;
+    settings.distUnits = Qgis::RenderUnit::Points;
+  }
+  return applyLabelSettings( layer, settings );
+}
+
+// [WF-LABEL-DISTANCE] 12.12.2026 (Piotr 20:30) — in pixels or in % of the label size
+bool QfLayerUtils::setLabelDistance( QgsVectorLayer *layer, double value, const QString &mode )
+{
+  if ( !layer || value < 0 )
+    return false;
+
+  QgsPalLayerSettings settings = currentLabelSettings( layer );
+  if ( mode == QLatin1String( "pct" ) )
+  {
+    const QgsTextFormat format = settings.format();
+    settings.dist = value / 100.0 * format.size();
+    settings.distUnits = format.sizeUnit();
+    layer->setCustomProperty( QStringLiteral( "workfield/labelDistancePercent" ), value );
+  }
+  else
+  {
+    settings.dist = value;
+    settings.distUnits = Qgis::RenderUnit::Pixels;
+    layer->removeCustomProperty( QStringLiteral( "workfield/labelDistancePercent" ) );
+  }
   return applyLabelSettings( layer, settings );
 }
 

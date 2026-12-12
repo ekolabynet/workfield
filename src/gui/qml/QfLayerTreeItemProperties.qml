@@ -142,6 +142,9 @@ QfWindowFrame {
   property color labelColor: "black"
   property bool labelBufferOn: true
   property color labelBufferColor: "white"
+  //! [WF-LABEL-DISTANCE] 12.12.2026 — "px" or "pct", and the value in that mode
+  property string labelDistanceMode: "px"
+  property real labelDistanceValue: 0
   property string pendingField: ""
   property int pendingClassCount: 5
   /**
@@ -2597,6 +2600,86 @@ QfWindowFrame {
               }
             }
 
+            // [WF-LABEL-DISTANCE] 12.12.2026 (Piotr 20:30: „odległość etykiety od
+            // obiektu w pikselach lub w % wielkości etykiety”)
+            RowLayout {
+              Layout.fillWidth: true
+              Layout.leftMargin: 8
+              Layout.rightMargin: 8
+              spacing: 6
+              visible: labelsOn
+
+              Text {
+                text: qsTr("Odległość")
+                font: Theme.defaultFont
+                color: Theme.mainTextColor
+              }
+
+              Repeater {
+                model: [{
+                    "m": "px",
+                    "n": "px"
+                  }, {
+                    "m": "pct",
+                    "n": "%"
+                  }]
+
+                delegate: QfButton {
+                  required property var modelData
+                  Layout.preferredWidth: 48
+                  text: modelData.n
+                  font.pointSize: Theme.tipFont.pointSize
+                  bgcolor: labelDistanceMode === modelData.m ? Theme.mainColor : Theme.controlBackgroundAlternateColor
+                  color: labelDistanceMode === modelData.m ? Theme.mainOverlayColor : Theme.mainTextColor
+                  onClicked: {
+                    if (labelDistanceMode === modelData.m)
+                      return;
+                    const vl = labelPanel.currentLayer();
+                    if (!vl)
+                      return;
+                    // a sensible start in the other unit: 2 px, 50 %
+                    labelDistanceMode = modelData.m;
+                    labelDistanceValue = modelData.m === "pct" ? 50 : 2;
+                    LayerUtils.setLabelDistance(vl, labelDistanceValue, labelDistanceMode);
+                    labelPanel.persist();
+                  }
+                }
+              }
+
+              Item {
+                Layout.fillWidth: true
+              }
+            }
+
+            // the slider on its own row: in one row with the buttons it made the
+            // panel wider than the screen (Piotr's screenshot 20:40)
+            RowLayout {
+              Layout.fillWidth: true
+              Layout.leftMargin: 8
+              Layout.rightMargin: 8
+              spacing: 6
+              visible: labelsOn
+
+              QfSlider {
+                Layout.fillWidth: true
+                from: 0
+                to: labelDistanceMode === "pct" ? 200 : 30
+                stepSize: labelDistanceMode === "pct" ? 10 : 1
+                value: labelDistanceValue
+                suffixText: labelDistanceMode === "pct" ? " %" : " px"
+                height: 40
+
+                onMoved: function () {
+                  const vl = labelPanel.currentLayer();
+                  if (!vl)
+                    return;
+                  labelDistanceValue = value;
+                  LayerUtils.setLabelDistance(vl, value, labelDistanceMode);
+                  labelPanel.persist();
+                }
+              }
+            }
+
             Text {
               Layout.fillWidth: true
               Layout.leftMargin: 4
@@ -2916,6 +2999,8 @@ QfWindowFrame {
       labelColor = ls.color !== undefined ? ls.color : "black";
       labelBufferOn = ls.bufferEnabled === true;
       labelBufferColor = ls.bufferColor !== undefined ? ls.bufferColor : "white";
+      labelDistanceMode = ls.distanceMode === "pct" ? "pct" : "px";
+      labelDistanceValue = ls.distanceMode === "pct" ? ls.distancePercent : (ls.distanceMode === "px" ? ls.distance : 0);
       vertexCfg = LayerUtils.vertexMarkerConfig(styleLayer);
     }
     if (symbologyVisible) {

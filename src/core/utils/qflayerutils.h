@@ -255,6 +255,14 @@ class QfLayerUtils : public QObject
     //! Sets the label text size in points.
     static Q_INVOKABLE bool setLabelSize( QgsVectorLayer *layer, double size );
 
+    /**
+     * [WF-LABEL-DISTANCE] 12.12.2026 — distance of the label from its feature:
+     * \a mode "px" = \a value screen pixels; "pct" = \a value percent of the
+     * label font size (kept in the layer property workfield/labelDistancePercent
+     * and recomputed whenever the label size changes).
+     */
+    static Q_INVOKABLE bool setLabelDistance( QgsVectorLayer *layer, double value, const QString &mode );
+
     //! Sets the label text color.
     static Q_INVOKABLE bool setLabelColor( QgsVectorLayer *layer, const QColor &color );
 
