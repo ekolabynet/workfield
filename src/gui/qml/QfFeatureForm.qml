@@ -1546,13 +1546,77 @@ Page {
         }
       }
 
+      // WorkField 12.12.2026 — [WF-FORM-CAMERA] aparat w nagłówku (Frontowa,
+      // T2). Naciska przycisk aparatu pierwszego widocznego pola zdjęcia
+      // (objectName "wfPhotoCapture") w bieżącej zakładce. Widoczny tylko,
+      // gdy takie pole jest — szukanie co 1,5 s, bo widoczność pól zmienia
+      // się z warunkami formularza.
+      QfToolButton {
+        id: formCameraButton
+
+        property var photoTarget: null
+
+        function findPhotoCapture(item) {
+          if (!item)
+            return null;
+          if (item.objectName === "wfPhotoCapture" && item.visible && item.enabled)
+            return item;
+          const kids = item.children;
+          for (let i = 0; kids && i < kids.length; i++) {
+            const found = findPhotoCapture(kids[i]);
+            if (found)
+              return found;
+          }
+          return null;
+        }
+
+        function refreshTarget() {
+          photoTarget = form.state === 'Add' ? findPhotoCapture(swipeView.currentItem) : null;
+        }
+
+        Layout.alignment: Qt.AlignTop | Qt.AlignLeft
+        visible: form.state === 'Add' && photoTarget !== null
+        width: QfTheme.toolButtonSize
+        height: QfTheme.toolButtonSize
+        round: true
+
+        iconSource: QfTheme.getThemeVectorIcon("ic_camera_photo_black_24dp")
+        iconColor: "white"
+        bgcolor: QfTheme.mainColor
+
+        Timer {
+          interval: 1500
+          repeat: true
+          triggeredOnStart: true
+          running: form.visible && form.state === 'Add'
+          onTriggered: formCameraButton.refreshTarget()
+        }
+
+        Connections {
+          target: swipeView
+          function onCurrentIndexChanged() {
+            formCameraButton.refreshTarget();
+          }
+        }
+
+        onVisibleChanged: console.log("WorkField [WF-FORM-CAMERA]: header camera " + (visible ? "shown" : "hidden"))
+
+        onClicked: {
+          refreshTarget();
+          if (photoTarget) {
+            console.log("WorkField [WF-FORM-CAMERA]: capture");
+            photoTarget.clicked();
+          }
+        }
+      }
+
       Text {
         id: titleLabel
 
         Layout.fillWidth: true
         Layout.preferredHeight: parent.height
         // [WF-WINDOW-FRAME] centred: pad the shorter side
-        readonly property real leftSide: closeButton.width + (przyciskPodniesienia.visible ? przyciskPodniesienia.width : 0)
+        readonly property real leftSide: closeButton.width + (przyciskPodniesienia.visible ? przyciskPodniesienia.width : 0) + (formCameraButton.visible ? formCameraButton.width : 0)
         readonly property real rightSide: (saveButtonRight.visible ? saveButtonRight.width + 8 : 0) + (featureFormMenuButton.visible ? featureFormMenuButton.width : 0)
         Layout.leftMargin: Math.max(0, rightSide - leftSide)
         Layout.rightMargin: Math.max(0, leftSide - rightSide)

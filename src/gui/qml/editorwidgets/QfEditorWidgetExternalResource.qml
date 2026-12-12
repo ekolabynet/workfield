@@ -626,6 +626,7 @@ QfEditorWidgetBase {
 
   QfToolButton {
     id: cameraButton
+    objectName: "wfPhotoCapture" // WorkField 12.12.2026 — [WF-FORM-CAMERA] cel aparatu z nagłówka formularza
     width: visible ? QfTheme.toolButtonSize : 0
     height: QfTheme.toolButtonSize
 
