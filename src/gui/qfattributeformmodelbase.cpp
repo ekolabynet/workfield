@@ -598,7 +598,12 @@ void QfAttributeFormModelBase::buildForm( QgsAttributeEditorContainer *container
         item->setData( !mLayer->editFormConfig().readOnly( fieldIndex ) && setup.type() != QStringLiteral( "Binary" ), QfAttributeFormModel::AttributeEditable );
         item->setData( setup.type(), QfAttributeFormModel::EditorWidget );
         item->setData( setup.config(), QfAttributeFormModel::EditorWidgetConfig );
-        const bool canRemember = mLayer->editFormConfig().reuseLastValuePolicy( fieldIndex ) != Qgis::AttributeFormReuseLastValuePolicy::NotAllowed || QgsProject::instance()->lastSaveVersion().majorVersion() < 4;
+        // WorkFieldGIS 12.12.2026 [WF-REMEMBER-ALL] — w QGIS 4 pole bez jawnej
+        // polityki ma domyślnie NotAllowed, więc w projektach zapisanych przez
+        // WFG (biblioteki QGIS 4) pinezki nie było przy żadnym polu (Piotr,
+        // teren Frontowa 12.12). Pozwalamy zapamiętać każde edytowalne pole,
+        // jak w projektach QGIS 3. Było: polityka != NotAllowed || wersja < 4.
+        const bool canRemember = !mLayer->editFormConfig().readOnly( fieldIndex );
         item->setData( canRemember, QfAttributeFormModel::CanRememberValue );
         if ( canRemember )
         {

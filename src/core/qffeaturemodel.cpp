@@ -499,10 +499,8 @@ bool QfFeatureModel::setData( const QModelIndex &index, const QVariant &value, i
         ( *sRememberings )[mLayer].rememberedAttributes[index.row()] = value.toBool();
 
         QgsEditFormConfig config = mLayer->editFormConfig();
-        if ( config.reuseLastValuePolicy( index.row() ) == Qgis::AttributeFormReuseLastValuePolicy::NotAllowed && mProject->lastSaveVersion().majorVersion() >= 4 )
-        {
-          return false;
-        }
+        // WorkFieldGIS 12.12.2026 [WF-REMEMBER-ALL] — bez odrzucania pól
+        // z domyślnym NotAllowed (QGIS 4); patrz qfattributeformmodelbase.cpp.
         config.setReuseLastValuePolicy( index.row(), value.toBool() ? Qgis::AttributeFormReuseLastValuePolicy::AllowedDefaultOn : Qgis::AttributeFormReuseLastValuePolicy::AllowedDefaultOff );
         mLayer->setEditFormConfig( config );
 
