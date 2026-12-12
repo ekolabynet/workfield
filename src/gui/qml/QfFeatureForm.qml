@@ -1654,11 +1654,27 @@ Page {
         clip: true
         visible: isVisible
 
-        iconSource: QfTheme.getThemeVectorIcon("ic_dot_menu_black_24dp")
-        iconColor: QfTheme.mainTextColor
+        // WorkField 12.12.2026 — [WF-REMEMBER-HEADER] pinezka zamiast trzech
+        // kropek (Piotr: „kropki są kompletnie nieintuicyjne”). Jedno dotknięcie
+        // zapamiętuje wszystkie pola, drugie wyłącza zapamiętywanie.
+        property bool allRemembered: false
+
+        iconSource: QfTheme.getThemeVectorIcon("ic_pin_black_24dp")
+        iconColor: allRemembered ? "white" : QfTheme.mainTextColor
+        bgcolor: allRemembered ? QfTheme.mainColor : "transparent"
+        round: true
 
         onClicked: {
-          featureFormMenu.popup(featureFormMenuButton.x + featureFormMenuButton.width - featureFormMenuButton.width, featureFormMenuButton.y);
+          allRemembered = !allRemembered;
+          if (allRemembered) {
+            form.model.activateAllRememberValues();
+            displayToast(qsTr("Zapamiętywanie włączone we wszystkich polach — następny obiekt dostanie ostatnie wartości"));
+          } else {
+            form.model.deactivateAllRememberValues();
+            displayToast(qsTr("Zapamiętywanie wyłączone we wszystkich polach"));
+          }
+          projectInfo.saveLayerRememberedFields(form.model.featureModel.currentLayer);
+          console.log("WorkField [WF-REMEMBER-HEADER]: all remembered = " + allRemembered);
         }
       }
     }
