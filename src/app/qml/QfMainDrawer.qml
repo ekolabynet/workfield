@@ -3123,7 +3123,10 @@ Drawer {
         readonly property bool isVector: model.LayerType === "vectorlayer" && model.VectorLayerPointer
         readonly property var mapLayer: model.MapLayerPointer ? model.MapLayerPointer : (model.VectorLayerPointer ? model.VectorLayerPointer : null)
         readonly property string layerKind: mapLayer ? iface.layerKind(mapLayer) : ""
-        readonly property bool isLayerRow: mapLayer !== null && model.Name !== undefined && model.Name !== ""
+        // [WF-LAYER-LIST-ROWS] 12.12.2026 — tylko wiersze typu Warstwa (Type 0 =
+        // QfFlatLayerTreeModel.Layer). Wiersz kategorii stylu zwraca wskaźnik
+        // warstwy-rodzica i udawał osobną warstwę (zrzut Piotra 12.12 15:15).
+        readonly property bool isLayerRow: mapLayer !== null && model.Type === 0 && model.Name !== undefined && model.Name !== ""
         readonly property bool isWritable: isVector && !model.VectorLayerPointer.readOnly
         readonly property bool isCurrent: isVector && model.VectorLayerPointer === dashBoard.activeLayer
 
@@ -3136,14 +3139,34 @@ Drawer {
         readonly property bool crsDiffers: layerCrs !== "" && qgisProject && qgisProject.crs && layerCrs !== qgisProject.crs.authid
 
         width: projectLayersList.width
-        height: isLayerRow ? Math.max(44, layerNameText.implicitHeight + 16) : 0
+        // [WF-LAYER-LIST-ROWS] dwie linie: nazwa + rząd przycisków (30 px)
+        height: isLayerRow ? layerNameLine.implicitHeight + 30 + 14 : 0
         visible: isLayerRow
 
         background: Rectangle {
           color: isCurrent ? t.mainColor : "transparent"
         }
 
-        contentItem: RowLayout {
+        // [WF-LAYER-LIST-ROWS] 12.12.2026 — nazwa w osobnej linii na całą
+        // szerokość. W jednym rzędzie z ośmioma przyciskami zostawało jej
+        // ok. 70 px („dan…_FR”, zrzut Piotra 12.12). Rząd przycisków niżej
+        // bez zmian (wcięcia wewnątrz zostawione jak były).
+        contentItem: ColumnLayout {
+          spacing: 2
+
+          Text {
+            id: layerNameLine
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            text: model.Name
+            font: t.tipFont
+            color: isCurrent ? t.mainOverlayColor : t.mainTextColor
+            elide: Text.ElideMiddle
+          }
+
+          RowLayout {
+          Layout.fillWidth: true
           // 25.09.2026 — odstep 8 -> 4. Osiem przerw miedzy olowkiem,
           // nazwa, ikona geometrii, licznikiem, magnesem, okiem,
           // etykietami i koszem zjadalo 64 px z 350 px szuflady.
@@ -3196,7 +3219,7 @@ Drawer {
           Text {
             id: layerNameText
             Layout.fillWidth: true
-            text: model.Name
+            text: "" // [WF-LAYER-LIST-ROWS] nazwa jest linię wyżej; tu tylko wypełnia rząd
             font: t.tipFont
             color: isCurrent ? t.mainOverlayColor : t.mainTextColor
             elide: Text.ElideMiddle
@@ -3339,6 +3362,7 @@ Drawer {
             }
           }
         }
+        } // [WF-LAYER-LIST-ROWS] koniec ColumnLayout
 
         onClicked: {
           if (isWritable)
