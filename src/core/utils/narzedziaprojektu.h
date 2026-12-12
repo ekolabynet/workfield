@@ -385,6 +385,31 @@ class NarzedziaProjektu : public QObject
      */
     Q_INVOKABLE QVariantMap migawkaBazy( const QString &gpkg, const QString &katalogDocelowy ) const;
 
+    // ------------------------------------------------ [WF-VALUE-UNIFY] 12.12.2026
+    //
+    // Piotr (12.12, T8): review the values of a field and fix typos. Values
+    // are grouped by similarity; a replacement is one edit session with a
+    // database snapshot before it.
+
+    /**
+     * Text fields of \a layer that can be edited: list of maps {name, label}.
+     */
+    Q_INVOKABLE QVariantList unifyTextFields( QgsVectorLayer *layer ) const;
+
+    /**
+     * All non-empty values of \a fieldName with their feature counts, grouped
+     * by similarity. List of maps {values: [{value, count}], total, similar},
+     * groups with more than one value first.
+     */
+    Q_INVOKABLE QVariantList fieldValueGroups( QgsVectorLayer *layer, const QString &fieldName ) const;
+
+    /**
+     * Sets \a fieldName to \a toValue in every feature whose value is one of
+     * \a fromValues. Snapshot of the GeoPackage before, one edit session.
+     * Returns a map: ok, opis, zmienione, kopia.
+     */
+    Q_INVOKABLE QVariantMap replaceFieldValues( QgsVectorLayer *layer, const QString &fieldName, const QStringList &fromValues, const QString &toValue );
+
     /**
      * IMPORT warstwy wektorowej DO bazy projektu — decyzja z 21.08.2026.
      *

@@ -853,6 +853,20 @@ QfWindowFrame {
             }
           }
 
+          // WorkField 12.12.2026 [WF-VALUE-UNIFY] — przegląd wartości pól
+          // i poprawianie literówek (Piotr, T8).
+          QfButton {
+            Layout.fillWidth: true
+            visible: jestWektor
+            text: qsTr("Ujednolić wartości…")
+            onClicked: {
+              const vl = layerTree.data(index, QfFlatLayerTreeModel.VectorLayerPointer);
+              close();
+              dashBoard.visible = false;
+              valueUnify.openFor(vl);
+            }
+          }
+
           // WorkField 6.10.2026 [WF-DUPLIKAT-PANEL] — „Duplikuj warstwę”.
           // Tylko dla warstw z bazy projektu: z pliku spoza projektu
           // duplikat bylby kopia czegos, co i tak nie jedzie ze zwrotem.
@@ -2854,6 +2868,12 @@ QfWindowFrame {
 
   function isShowFeaturesListButtonVisible() {
     return layerTree.data(index, QfFlatLayerTreeModel.IsValid) && layerTree.data(index, QfFlatLayerTreeModel.LayerType) === 'vectorlayer';
+  }
+
+  // [WF-VALUE-UNIFY] okno ujednolicania — własny Popup na mainWindow, zostaje
+  // otwarte po zamknięciu właściwości warstwy
+  QfValueUnify {
+    id: valueUnify
   }
 
   function isShowVisibleFeaturesListDropdownVisible() {

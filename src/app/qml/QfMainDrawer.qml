@@ -295,6 +295,11 @@ Drawer {
     mainWindow.close();
   }
 
+  // [WF-VALUE-UNIFY] okno ujednolicania (własny Popup na mainWindow)
+  QfValueUnify {
+    id: valueUnifyWindow
+  }
+
   QfDialog {
     id: potwierdzenieWyjscia
     parent: mainWindow.contentItem
@@ -2942,6 +2947,18 @@ Drawer {
             const warstwa = dashBoard.activeLayer;
             dashBoard.close();
             photoGallery.openAtlas(warstwa);
+          }
+        }
+        // [WF-VALUE-UNIFY] 12.12.2026 (Piotr 18:06: „Nie mogę tego znaleźć”) —
+        // review the values of a field and fix typos, for the active layer
+        QfPozycjaMenu {
+          text: qsTr("Ujednolić wartości")
+          ikona: "wfg_sprawdz"
+          enabled: dashBoard.activeLayer
+          onClicked: {
+            const warstwa = dashBoard.activeLayer;
+            dashBoard.close();
+            valueUnifyWindow.openFor(warstwa);
           }
         }
         QfPozycjaMenu {
