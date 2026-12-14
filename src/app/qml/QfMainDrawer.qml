@@ -3448,16 +3448,18 @@ Drawer {
             }
           }
           QfPozycjaMenu {
-            text: qsTr("Wczytaj styl")
+            // [WF-STYLE-IMPORT-NAME] 14.12.2026 — Piotr 17:01: a file from anywhere on disk
+            // (also Downloads) is an import; „Wczytaj styl” stays for the project's style list
+            text: qsTr("Importuj styl")
             polka: "zaawansowana" // [WF-POLKA-ZAAWANSOWANE]
             ikona: "wfg_otworz"
             enabled: dashBoard.activeLayer !== null
             // [WF-FILE-BROWSER] 24.10.2026 — the "Files" window (start: this project)
             onClicked: fileBrowser.pickFile({
-                                              "title": qsTr("Wczytaj styl warstwy"),
+                                              "title": qsTr("Importuj styl warstwy z pliku"),
                                               "pattern": /\.qml$/i,
                                               "place": "projekt",
-                                              "confirmText": qsTr("Wczytaj"),
+                                              "confirmText": qsTr("Importuj"),
                                               "done": function (sciezka) {
                                                 const wynik = procesyStylu.wczytajStyl(dashBoard.activeLayer, sciezka);
                                                 displayToast(wynik === "" ? qsTr("Styl wczytany") : wynik);

@@ -9393,7 +9393,22 @@ ApplicationWindow {
       const ext = path.split(".").pop().toLowerCase();
       if (rasterExtensions.indexOf(ext) !== -1) {
         const layerName = path.split("/").pop();
-        if (iface.addRasterLayerToProject(path, layerName, "")) {
+        // [WF-RASTER-GPKG] v3 14.12.2026 — addRasterLayerToProject() moves the raster to the
+        // bottom (clone + delete of the layer-tree node): freeze the flat layer list meanwhile
+        // and rebuild it afterwards, as in [WF-OSM-MOVE]; otherwise SIGSEGV in
+        // QfFlatLayerTreeModelBase::data (logcat 14.12 17:02).
+        const rasterTree = dashBoard.layerTree;
+        const rasterOwnFreeze = rasterTree && !rasterTree.isFrozen;
+        if (rasterOwnFreeze)
+          rasterTree.freeze();
+        let rasterAdded = false;
+        try {
+          rasterAdded = iface.addRasterLayerToProject(path, layerName, "");
+        } finally {
+          if (rasterOwnFreeze)
+            rasterTree.unfreeze(true);
+        }
+        if (rasterAdded) {
           displayToast(qsTr("Wczytano warstwę rastrową: %1").arg(layerName));
         } else {
           displayToast(qsTr("Nie udało się wczytać rastra %1").arg(layerName), "error");
