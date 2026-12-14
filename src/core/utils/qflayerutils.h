@@ -472,14 +472,6 @@ class QfLayerUtils : public QObject
     Q_INVOKABLE QSet<QVariant> uniqueValuesForVectorLayerFieldIndex( QgsVectorLayer *layer, int fieldIndex );
 
     /**
-     * WorkField 12.12.2026 — [WF-KNOWN-VALUES] Returns the non-empty, unique text
-     * values of the field \a fieldName in \a layer (provider and edit buffer),
-     * trimmed and sorted, at most \a limit distinct source values are read.
-     * Used for suggestions while typing in text fields.
-     */
-    Q_INVOKABLE static QStringList knownTextValues( QgsVectorLayer *layer, const QString &fieldName, int limit = 5000 );
-
-    /**
      * Loads a vector layer.
      * \param uri the data source uri
      * \param name the layer name

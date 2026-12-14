@@ -716,37 +716,6 @@ QSet<QVariant> QfLayerUtils::uniqueValuesForVectorLayerFieldIndex( QgsVectorLaye
   return layer->uniqueValues( fieldIndex );
 }
 
-// WorkField 12.12.2026 — [WF-KNOWN-VALUES] values already present in a column,
-// for suggestions while typing (Frontowa, T3).
-QStringList QfLayerUtils::knownTextValues( QgsVectorLayer *layer, const QString &fieldName, int limit )
-{
-  QStringList result;
-  if ( !layer )
-    return result;
-
-  const int fieldIndex = layer->fields().lookupField( fieldName );
-  if ( fieldIndex < 0 )
-    return result;
-
-  const QSet<QVariant> values = layer->uniqueValues( fieldIndex, limit );
-  QSet<QString> seen;
-  for ( const QVariant &value : values )
-  {
-    if ( QgsVariantUtils::isNull( value ) )
-      continue;
-    const QString text = value.toString().trimmed();
-    if ( text.isEmpty() || seen.contains( text ) )
-      continue;
-    seen.insert( text );
-    result << text;
-  }
-
-  std::sort( result.begin(), result.end(), []( const QString &a, const QString &b ) {
-    return QString::localeAwareCompare( a, b ) < 0;
-  } );
-  return result;
-}
-
 bool QfLayerUtils::doprawCAD( QgsVectorLayer *warstwa, double rozmiar, double odSkali, const QString &poleEtykiety, double rozmiarEtykiety )
 {
   if ( !warstwa || !warstwa->isValid() )
