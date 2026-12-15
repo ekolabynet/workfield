@@ -1818,6 +1818,7 @@ Column {
     target: iface
 
     function onLoadProjectEnded(path, name) {
+      if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) mainWindow.wfLap("ended reached capture-bar"); // [WF-TIME]
       quickCaptureBar.refreshLayers();
     }
   }

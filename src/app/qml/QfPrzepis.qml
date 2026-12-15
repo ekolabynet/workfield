@@ -77,6 +77,7 @@ Item {
     target: iface
 
     function onLoadProjectEnded(path, name) {
+      if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) mainWindow.wfLap("ended reached recipe"); // [WF-TIME]
       if (!przepisy._czekajacyPrzepis || path !== przepisy._czekajacaSciezka)
         return;
 

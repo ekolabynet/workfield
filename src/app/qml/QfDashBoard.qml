@@ -315,6 +315,7 @@ Drawer {
             }
 
             function onLoadProjectEnded() {
+              if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) mainWindow.wfLap("ended reached dashboard"); // [WF-TIME]
               var themes = qgisProject.mapThemeCollection.mapThemes;
               mapThemeComboBox.model = themes;
               mapThemeComboBox.enabled = themes.length > 1;

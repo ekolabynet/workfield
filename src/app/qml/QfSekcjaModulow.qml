@@ -75,6 +75,7 @@ Item {
     target: iface
     ignoreUnknownSignals: true
     function onLoadProjectEnded(path, name) {
+      if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) mainWindow.wfLap("ended reached modules"); // [WF-TIME]
       if (sekcja.oczekujacy) {
         const z = sekcja.oczekujacy;
         sekcja.oczekujacy = null;

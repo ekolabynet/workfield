@@ -105,7 +105,8 @@ Item {
     // Błędy w danych: osobna lista, bo prowadzą do osobnego okna.
     let bd = [];
     try {
-      const st = NarzedziaProjektu.stanProjektu(qgisProject);
+      // [WF-STATE-ONCE] 15.12.2026 — wspólny wynik z okna głównego (ważny 5 s)
+      const st = (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfProjectState) ? mainWindow.wfProjectState() : NarzedziaProjektu.stanProjektu(qgisProject);
       const wszystkie = (st && st.ostrzezenia) ? st.ostrzezenia : [];
       for (let k = 0; k < wszystkie.length; k++)
         if (wszystkie[k].rodzaj === "dane")
@@ -213,6 +214,7 @@ Item {
     target: iface
 
     function onLoadProjectEnded(path, name) {
+      if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) mainWindow.wfLap("ended reached project-check"); // [WF-TIME]
       // Wzorzec szablonu pomijamy — on z założenia bywa niekompletny.
       if (path.indexOf("/templates/") !== -1 || path.indexOf("/szablony/") !== -1)
         return;

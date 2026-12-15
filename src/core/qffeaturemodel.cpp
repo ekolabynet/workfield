@@ -18,6 +18,7 @@
 #include "qfexpressioncontextutils.h"
 #include "qffeaturemodel.h"
 #include "utils/qffileutils.h"
+#include "featureidentity.h" // [WF-REMEMBER-NO-IDENTITY]
 #include "qflayerutils.h"
 #include "qfvertexmodel.h"
 #include "qgsquickmapsettings.h"
@@ -912,18 +913,28 @@ void QfFeatureModel::resetAttributes( bool partialReset )
     return;
 
   QgsFields fields = mLayer->fields();
+  // [WF-REMEMBER-NO-IDENTITY] 14.12.2026, przywrócone 15.12.2026 — a remembered uuid / PARENT_UUID /
+  // file key is never carried to the next object, even when the project saved "remember" for it
+  // (Frontowa 14.12: 18 trees with one uuid; 15.12 after [WF-BACK-TO-0.14.22]: 33 test points,
+  // 7 shared uuids). They get their defaults instead.
+  const QString identityProvider = mLayer->providerType();
+  const bool identityFileKey = identityProvider == QLatin1String( "ogr" ) || identityProvider == QLatin1String( "spatialite" );
+  const QgsAttributeList identityPkAttributes = mLayer->primaryKeyAttributes();
   beginResetModel();
   for ( int i = 0; i < fields.count(); ++i )
   {
+    const bool remembered = sRememberings->value( mLayer ).rememberedAttributes.at( i )
+                            && !FeatureIdentity::isIdentityField( fields.at( i ).name() )
+                            && !( identityFileKey && identityPkAttributes.contains( i ) );
     //if the value does not need to be remembered and it's not prefilled by the linked parent feature
-    if ( !sRememberings->value( mLayer ).rememberedAttributes.at( i ) && !mLinkedAttributeIndexes.contains( i ) )
+    if ( !remembered && !mLinkedAttributeIndexes.contains( i ) )
     {
       if ( !partialReset || fields.at( i ).defaultValueDefinition().isValid() )
       {
         mFeature.setAttribute( i, QVariant() );
       }
     }
-    else if ( sRememberings->value( mLayer ).rememberedAttributes.at( i ) )
+    else if ( remembered )
     {
       mFeature.setAttribute( i, sRememberings->value( mLayer ).rememberedFeature.attribute( i ) );
     }

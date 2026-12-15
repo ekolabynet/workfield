@@ -1339,23 +1339,38 @@ Page {
     }
     state = 'Edit';
     featureCreated = false;
+    const wfc = (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) ? mainWindow : null; // [WF-TIME]
+    if (wfc)
+      wfc.wfLap("");
     confirmed();
+    if (wfc)
+      wfc.wfLap("form confirmed-handlers");
   }
 
   function save() {
     if (!model.constraintsHardValid) {
       return false;
     }
+    // [WF-TIME] 15.12.2026 — etapy zapisu formularza
+    const wf = (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) ? mainWindow : null;
+    if (wf)
+      wf.wfLap("");
     aboutToSave();
+    if (wf)
+      wf.wfLap("form about-to-save");
     master.ignoreChanges = true;
     let isSuccess = false;
     let errorPushed = false;
     if (form.state === 'Add' && !featureCreated) {
       if (!model.featureModel.featureAdditionLocked) {
         isSuccess = model.create();
+        if (wf)
+          wf.wfLap("form create");
         featureCreated = isSuccess;
         if (isSuccess) {
           created();
+          if (wf)
+            wf.wfLap("form created-handlers");
         }
       } else {
         isSuccess = false;
@@ -1364,8 +1379,12 @@ Page {
       }
     } else {
       isSuccess = model.save();
+      if (wf)
+        wf.wfLap("form save");
       if (isSuccess) {
         saved();
+        if (wf)
+          wf.wfLap("form saved-handlers");
       }
     }
     master.ignoreChanges = false;

@@ -180,6 +180,7 @@ ColumnLayout {
     target: iface
 
     function onLoadProjectEnded(path, name) {
+      if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) mainWindow.wfLap("ended reached settings-objects"); // [WF-TIME]
       objectsSection.refresh();
     }
   }

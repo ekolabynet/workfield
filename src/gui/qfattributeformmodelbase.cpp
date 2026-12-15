@@ -598,7 +598,12 @@ void QfAttributeFormModelBase::buildForm( QgsAttributeEditorContainer *container
         item->setData( !mLayer->editFormConfig().readOnly( fieldIndex ) && setup.type() != QStringLiteral( "Binary" ), QfAttributeFormModel::AttributeEditable );
         item->setData( setup.type(), QfAttributeFormModel::EditorWidget );
         item->setData( setup.config(), QfAttributeFormModel::EditorWidgetConfig );
-        const bool canRemember = mLayer->editFormConfig().reuseLastValuePolicy( fieldIndex ) != Qgis::AttributeFormReuseLastValuePolicy::NotAllowed || QgsProject::instance()->lastSaveVersion().majorVersion() < 4;
+        // [WF-REMEMBER-NO-IDENTITY] 14.12.2026, przywrócone 15.12.2026 — never the identity fields
+        // (uuid, PARENT_UUID) nor the file key (fid): the project saved "remember" for uuid on 12–14.12,
+        // so every new tree got the uuid of the previous one.
+        const QString rememberProvider = mLayer->providerType();
+        const bool rememberFileKey = ( rememberProvider == QLatin1String( "ogr" ) || rememberProvider == QLatin1String( "spatialite" ) ) && mLayer->primaryKeyAttributes().contains( fieldIndex );
+        const bool canRemember = ( mLayer->editFormConfig().reuseLastValuePolicy( fieldIndex ) != Qgis::AttributeFormReuseLastValuePolicy::NotAllowed || QgsProject::instance()->lastSaveVersion().majorVersion() < 4 ) && !rememberFileKey && !FeatureIdentity::isIdentityField( mLayer->fields().at( fieldIndex ).name() );
         item->setData( canRemember, QfAttributeFormModel::CanRememberValue );
         if ( canRemember )
         {

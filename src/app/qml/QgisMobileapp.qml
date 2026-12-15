@@ -1786,6 +1786,7 @@ ApplicationWindow {
   Connections {
     target: iface
     function onLoadProjectTriggered(path, name) {
+      mainWindow.wfStateCache = null; // [WF-STATE-ONCE]
       stallGuard.mark("project load start");
     }
     function onLoadProjectEnded(path, name) {
@@ -5378,7 +5379,7 @@ ApplicationWindow {
               return;
             }
             try {
-              const st = NarzedziaProjektu.stanProjektu(qgisProject);
+              const st = mainWindow.wfProjectState(); // [WF-STATE-ONCE]
               tryb = (st && st.pomiar && st.pomiar.unikanieNakladania) ? 1 : 0;
             } catch (e) {
               tryb = 0;
@@ -5389,7 +5390,10 @@ ApplicationWindow {
 
           Connections {
             target: iface
-            function onLoadProjectEnded(path, name) { nakladanieButton.odswiez(); }
+            function onLoadProjectEnded(path, name) {
+              if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) mainWindow.wfLap("ended reached main-1"); // [WF-TIME]
+              nakladanieButton.odswiez();
+            }
           }
 
           state: tryb > 0 ? "On" : "Off"
@@ -8125,6 +8129,29 @@ ApplicationWindow {
     stallGuard.mark(name);
   }
 
+  //! [WF-TIME] 15.12.2026 — czas etapu: od poprzedniego wywołania do tego; "" tylko zeruje
+  property double wfLapAt: 0
+  function wfLap(name) {
+    const now = Date.now();
+    if (name !== "")
+      console.log("WorkField [WF-TIME]: " + name + " " + Math.round(now - wfLapAt) + " ms");
+    wfLapAt = now;
+  }
+
+  //! [WF-STATE-ONCE] 15.12.2026 — stan projektu liczony raz przy wczytaniu (było trzy razy:
+  //! po wczytaniu, przycisk nakładania, kontrola projektu). Wynik ważny 5 s i do zmiany projektu.
+  property var wfStateCache: null
+  property double wfStateAt: 0
+  function wfProjectState() {
+    const started = Date.now();
+    if (wfStateCache === null || started - wfStateAt > 5000) {
+      wfStateCache = NarzedziaProjektu.stanProjektu(qgisProject);
+      wfStateAt = Date.now();
+      console.log("WorkField [WF-TIME]: stanProjektu " + Math.round(wfStateAt - started) + " ms");
+    }
+    return wfStateCache;
+  }
+
   function displayToast(message, type, action_text, action_function, stop_function, is_animation_enabled) {
     toast.show(message, type, action_text, action_function, stop_function, is_animation_enabled);
   }
@@ -8258,6 +8285,7 @@ ApplicationWindow {
     }
 
     function onLoadProjectEnded(path, name) {
+      if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) mainWindow.wfLap("ended reached main-2"); // [WF-TIME]
       mainWindow.refreshProjectTitle();
       mainWindow.crsProjectLoading = false; // [WF-CRS-DETECT]
 
@@ -8271,7 +8299,9 @@ ApplicationWindow {
         // gdzie się zapisać. Sprawdzenie robi wtedy zlozProjektZCAD.
         const cadComing = mainWindow.cadRysunek !== "";
         Qt.callLater(function () {
+          mainWindow.wfLap(""); // [WF-TIME] etapy prac po wczytaniu projektu
           const written = NarzedziaProjektu.fillMissingIdentity(qgisProject);
+          mainWindow.wfLap("post-load identity");
           if (written > 0)
             console.log("WorkField [WF-IDENTITY]: filled " + written + " identity values");
           // [WF-JOURNAL] 24.10.2026: the change journal in every GeoPackage of
@@ -8283,6 +8313,7 @@ ApplicationWindow {
           } catch (e) {
             console.log("WorkField [WF-JOURNAL]: install failed: " + e);
           }
+          mainWindow.wfLap("post-load journal");
           // [WF-ATTACHMENT-TRASH] photos of deleted objects to the trash of the project
           try {
             console.log("WorkField [WF-ATTACHMENT-TRASH]: watching " + AttachmentTrash.watchProject(qgisProject) + " attachment tables");
@@ -8292,6 +8323,7 @@ ApplicationWindow {
           // [WF-OSM-VECTOR] 24.11.2026 — podkład także w projekcie otwieranym.
           // Gdy go dodaliśmy, a projekt nie miał niezapisanych zmian, zapisujemy
           // od razu — inaczej wracałby (z komunikatem) przy każdym otwarciu.
+          mainWindow.wfLap("post-load trash");
           const wasDirty = ProjectUtils.isProjectDirty(qgisProject);
           const basemap = mainWindow.ensureOsmBasemap("load", true);
           // [WF-OSM-MOVE] 24.11.2026 — po przeniesieniu też zapisujemy:
@@ -8303,6 +8335,7 @@ ApplicationWindow {
           } else if (basemapChanged) {
             console.log("WorkField [WF-OSM-VECTOR]: load — projekt miał niezapisane zmiany, nie zapisuję");
           }
+          mainWindow.wfLap("post-load basemap");
           // [WF-AUTO-EQUIP] 24.11.2026 — identyfikatory i wyposażenie
           try {
             if (!cadComing)
@@ -8310,6 +8343,7 @@ ApplicationWindow {
           } catch (e) {
             console.log("WorkField [WF-AUTO-EQUIP]: failed: " + e);
           }
+          mainWindow.wfLap("post-load equip");
           // [WF-CRS-DETECT] 24.11.2026 — układy warstw po wartościach. Projekt
           // z DXF sprawdza rysunek sam (dodajRysunekCAD), z przybliżeniem.
           try {
@@ -8318,6 +8352,7 @@ ApplicationWindow {
           } catch (e) {
             console.log("WorkField [WF-CRS-DETECT]: load failed: " + e);
           }
+          mainWindow.wfLap("post-load crs");
         });
       }
 
@@ -8345,12 +8380,14 @@ ApplicationWindow {
         if (typeof NarzedziaProjektu === "undefined" || !qgisProject)
           return;
         let o = [];
+        mainWindow.wfLap(""); // [WF-TIME]
         try {
-          const st = NarzedziaProjektu.stanProjektu(qgisProject);
+          const st = mainWindow.wfProjectState(); // [WF-STATE-ONCE]
           o = (st && st.ostrzezenia) ? st.ostrzezenia : [];
         } catch (e) {
           return;
         }
+        mainWindow.wfLap("post-load state warnings");
         if (!o.length)
           return;
         // [WF-AUTO-EQUIP] 24.11.2026 — pytanie o uzupełnienie jest otwarte:

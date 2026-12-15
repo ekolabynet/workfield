@@ -23,6 +23,9 @@ CaptureAttitude::CaptureAttitude( QObject *parent )
 {
   connect( &mAccelerometer, &QAccelerometer::readingChanged, this, &CaptureAttitude::processReading );
   mAccelerometer.setAccelerationMode( QAccelerometer::Gravity );
+  // WorkFieldGIS 15.12.2026 [WF-SENSOR-RATE] — 10 odczytów na sekundę wystarcza do pozy aparatu;
+  // bez tego czujnik pracował pełną częstością przez cały czas (QtSensorsLooper 3–7% procesora).
+  mAccelerometer.setDataRate( 10 );
   mAccelerometer.start();
   // awaryjne zrodlo: gdy backend nie wspiera trybu Gravity i milczy,
   // po 2 s przelacz na tryb podstawowy (filtr wygladzi reszte)

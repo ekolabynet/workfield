@@ -114,6 +114,10 @@ void initAuthManager( QgsAuthManager *authManager )
 int main( int argc, char **argv )
 {
   qputenv( "QT_ANDROID_DISABLE_ACCESSIBILITY", "1" );
+  // WorkFieldGIS 15.12.2026 [WF-GDAL-CACHE] — pamięć podręczna bloków rastrów: 64 MB zamiast
+  // domyślnych 5% pamięci urządzenia (na telefonie 6 GB to ok. 300 MB, których GDAL nie oddaje).
+  if ( qEnvironmentVariableIsEmpty( "GDAL_CACHEMAX" ) )
+    qputenv( "GDAL_CACHEMAX", "64" );
 
   QCoreApplication::setOrganizationName( "OPENGIS.ch" );
   QCoreApplication::setOrganizationDomain( "opengis.ch" );

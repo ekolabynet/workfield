@@ -97,6 +97,7 @@
 #include "qgsquickmapsettings.h"
 
 #include <QDateTime>
+#include <QDomElement> // [WF-TIME]
 #include <QElapsedTimer> // [WF-PERF-START]
 #include <QFile>         // [WF-PERF-START]
 #include <QDesktopServices>
@@ -647,6 +648,9 @@ void QgisMobileapp::prepareLocalizedDataPaths( const QString &projectFilePath )
 
 void QgisMobileapp::readProjectFile()
 {
+  // WorkFieldGIS 15.12.2026 [WF-TIME] — czasy etapów wczytania projektu w logcat
+  QElapsedTimer wfLoadTimer;
+  wfLoadTimer.start();
   QFileInfo fi( mProjectFilePath );
   if ( !fi.exists() )
     QgsMessageLog::logMessage( tr( "Can't read project, file \"%1\" does not exist" ).arg( mProjectFilePath ), QStringLiteral( "QField" ), Qgis::Warning );
@@ -687,7 +691,21 @@ void QgisMobileapp::readProjectFile()
   {
     prepareLocalizedDataPaths( mProjectFilePath );
 
+    qInfo( "WorkField [WF-TIME]: load before-read %lld ms", static_cast<long long>( wfLoadTimer.restart() ) );
+    // WorkFieldGIS 15.12.2026 [WF-TIME] — czas odczytu każdej warstwy (tylko te od 30 ms)
+    QElapsedTimer wfLayerTimer;
+    wfLayerTimer.start();
+    int wfLayerCount = 0;
+    const QMetaObject::Connection wfLayerConnection = connect( mProject, &QgsProject::readMapLayer, this, [&wfLayerTimer, &wfLayerCount]( QgsMapLayer *layer, const QDomElement & ) {
+      const qint64 elapsed = wfLayerTimer.restart();
+      ++wfLayerCount;
+      if ( elapsed >= 30 )
+        qInfo( "WorkField [WF-TIME]: layer %s %lld ms", layer ? qPrintable( layer->name() ) : "?", static_cast<long long>( elapsed ) );
+    } );
     mProject->read( mProjectFilePath, Qgis::ProjectReadFlag::DontLoadProjectStyles | Qgis::ProjectReadFlag::DontLoad3DViews );
+    disconnect( wfLayerConnection );
+    qInfo( "WorkField [WF-TIME]: load after-last-layer (%d layers) %lld ms", wfLayerCount, static_cast<long long>( wfLayerTimer.elapsed() ) );
+    qInfo( "WorkField [WF-TIME]: load project-read %lld ms", static_cast<long long>( wfLoadTimer.restart() ) );
     projectLoaded = true;
   }
   else if ( suffix == QStringLiteral( "gpkg" ) )
@@ -1159,9 +1177,13 @@ void QgisMobileapp::readProjectFile()
     }
   }
 
+  qInfo( "WorkField [WF-TIME]: load after-read %lld ms", static_cast<long long>( wfLoadTimer.restart() ) );
   QfProjectInfo::restoreSettings( mProjectFilePath, mProject, mMapCanvas, mFlatLayerTree );
+  qInfo( "WorkField [WF-TIME]: load restore-settings %lld ms", static_cast<long long>( wfLoadTimer.restart() ) );
   emit loadProjectEnded( mProjectFilePath, mProjectFileName );
+  qInfo( "WorkField [WF-TIME]: load ended-handlers %lld ms", static_cast<long long>( wfLoadTimer.restart() ) );
   mTrackingModel->createProjectTrackers( mProject );
+  qInfo( "WorkField [WF-TIME]: load trackers %lld ms", static_cast<long long>( wfLoadTimer.restart() ) );
 
   connect( mMapCanvas, &QgsQuickMapCanvasMap::mapCanvasRefreshed, this, &QgisMobileapp::onMapCanvasRefreshed );
 

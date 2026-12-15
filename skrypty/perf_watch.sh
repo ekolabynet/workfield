@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# WERSJA="1.2.1"
+# WERSJA="1.3.0"
 # WorkFieldGIS — pomiar pracy aplikacji na telefonie (kabel, adb, bez roota).
 #
 # Uruchom, a potem przez podany czas rób na telefonie zwykły scenariusz
 # (np. 5 drzew: otwórz istniejące, dodaj zdjęcie, zapisz). Skrypt co ~2 s zapisuje:
 # pamięć aplikacji (PSS, grafika, pamięć programu, swap), liczbę wątków, liczbę wątków
 # obserwujących foldery (FileInfoThread) i zajętość wątku głównego. Na końcu podsumowanie
-# z uwagami. Od 1.1.0 zbiera też z dziennika telefonu przestoje ekranu zapisane przez
+# z uwagami. Od 1.3.0 oś czasu zawiera też czasy etapów [WF-TIME]. Od 1.1.0 zbiera też z dziennika telefonu przestoje ekranu zapisane przez
 # strażnika [WF-STALL] (aplikacja od 15.12.2026). Niczego na telefonie nie zmienia.
 #
 #   bash skrypty/perf_watch.sh [SEKUNDY=120] [ETYKIETA]
@@ -106,11 +106,11 @@ elif adb logcat -d -v time -t "$LOG_FROM" 2>/dev/null | grep -q -E "\( *$PID\)";
   echo "przestoje ekranu [WF-STALL]: brak wpisów (nie było przestojów ponad 0,3 s albo aplikacja nie ma strażnika)"
 fi
 # oś czasu: znaczniki czynności i przestoje w kolejności zdarzeń (1.2.1)
-TIMELINE=$(adb logcat -d -v time -t "$LOG_FROM" 2>/dev/null | tr -d '\r' | grep -E "\( *$PID\)" | grep -E 'WF-(STALL|MARK)' | sed -E 's/^[0-9-]+ ([0-9:.]+) .*WorkField \[WF-(STALL|MARK)\]: (.*)$/\1  \2  \3/')
+TIMELINE=$(adb logcat -d -v time -t "$LOG_FROM" 2>/dev/null | tr -d '\r' | grep -E "\( *$PID\)" | grep -E 'WF-(STALL|MARK|TIME)' | sed -E 's/^[0-9-]+ ([0-9:.]+) .*WorkField \[WF-(STALL|MARK|TIME)\]: (.*)$/\1  \2  \3/')
 if [ -n "$TIMELINE" ]; then
   printf '%s\n' "$TIMELINE" > "${CSV%.csv}_timeline.txt"
-  echo "  oś czasu (ostatnie 40 zdarzeń; całość w pliku _timeline.txt):"
-  printf '%s\n' "$TIMELINE" | tail -40 | sed 's/^/   /'
+  echo "  oś czasu (ostatnie 70 zdarzeń; całość w pliku _timeline.txt):"
+  printf '%s\n' "$TIMELINE" | tail -70 | sed 's/^/   /'
 fi
 echo "plik: $CSV"
 exit $RC

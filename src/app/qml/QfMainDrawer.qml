@@ -1285,6 +1285,7 @@ Drawer {
     target: iface
 
     function onLoadProjectEnded(path, name) {
+      if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) mainWindow.wfLap("ended reached drawer-1"); // [WF-TIME]
 
       if (!dashBoard.pendingBlankSetup) {
         return;
@@ -2132,6 +2133,7 @@ Drawer {
       Connections {
         target: iface
         function onLoadProjectEnded(path, name) {
+          if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) mainWindow.wfLap("ended reached drawer-2"); // [WF-TIME]
           wyposazenieRefreshTimer.restart();
         }
       }
@@ -3042,7 +3044,10 @@ Drawer {
 
         property Connections polaczenia: Connections {
           target: iface
-          function onLoadProjectEnded(path, name) { snapStan.odswiez(); }
+          function onLoadProjectEnded(path, name) {
+            if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) mainWindow.wfLap("ended reached drawer-3"); // [WF-TIME]
+            snapStan.odswiez();
+          }
         }
       }
 

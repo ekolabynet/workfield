@@ -242,6 +242,9 @@ QfRelationEditorBase {
     function onResourceReceived(path) {
       if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfMark)
         mainWindow.wfMark("photo received"); // [WF-MARK] 15.12.2026
+      const wf = (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) ? mainWindow : null; // [WF-TIME]
+      if (wf)
+        wf.wfLap("");
       if (path) {
         if (referencingFeatureListModel.attachmentDocumentViewer === QfEditorWidgetExternalResource.DocumentImage) {
           let maximumWidthHeight = iface.readProjectNumEntry("qfieldsync", "maximumImageWidthHeight", 0);
@@ -249,7 +252,11 @@ QfRelationEditorBase {
             QfFileUtils.restrictImageSize(imagePrefix + path, maximumWidthHeight);
           }
         }
+        if (wf)
+          wf.wfLap("photo resize");
         showAddFeaturePopup(undefined, path);
+        if (wf)
+          wf.wfLap("photo add row");
       }
     }
   }
@@ -328,18 +335,32 @@ QfRelationEditorBase {
   }
 
   function capturePhoto() {
+    // [WF-TIME] 15.12.2026 — etapy uruchomienia aparatu z galerii formularza
+    const wf = (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) ? mainWindow : null;
+    if (wf)
+      wf.wfLap("");
     stopAllMedia();
     Qt.inputMethod.hide();
     prepareFeature();
+    if (wf)
+      wf.wfLap("capture prepare");
     platformUtilities.createDir(qgisProject.homePath, 'DCIM');
     attachmentNamingEvaluator.expressionText = photoNamingExpression();
+    if (wf)
+      wf.wfLap("capture naming");
     if (platformUtilities.capabilities & QfPlatformUtilities.NativeCamera && settings.valueBool("nativeCamera2", true)) {
       let filepath = ExternalResourceUtils.getAttachmentFilePath(attachmentNamingEvaluator.evaluate(), QfEditorWidgetExternalResource.DocumentImage, QfFileUtils);
       filepath = filepath.replace('{extension}', 'JPG');
+      if (wf)
+        wf.wfLap("capture path");
       resourceSource = platformUtilities.getCameraPicture(imagePrefix, filepath, QfFileUtils.fileSuffix(filepath), relationEditor);
+      if (wf)
+        wf.wfLap("capture launch");
     } else {
       relationCameraLoader.isVideo = false;
       relationCameraLoader.active = true;
+      if (wf)
+        wf.wfLap("capture camera loader");
     }
   }
 
@@ -388,7 +409,14 @@ QfRelationEditorBase {
       iconColor: QfTheme.mainTextColor
       bgcolor: 'transparent'
       onClicked: {
-        if (!prepareParent()) {
+        // [WF-TIME] 15.12.2026 — zapis obiektu nadrzędnego przed uruchomieniem aparatu
+        const wfp = (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) ? mainWindow : null;
+        if (wfp)
+          wfp.wfLap("");
+        const parentReady = prepareParent();
+        if (wfp)
+          wfp.wfLap("capture parent save");
+        if (!parentReady) {
           return;
         }
 
