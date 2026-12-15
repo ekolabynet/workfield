@@ -1747,6 +1747,67 @@ ApplicationWindow {
     }
   }
 
+  // WorkField 15.12.2026 — [WF-STALL] strażnik wątku głównego. Zegar co 100 ms mierzy
+  // własne spóźnienie; ponad 300 ms = ekran stał. Linia w logcat, zbiera ją
+  // skrypty/perf_watch.sh. W tle zegary stoją, więc po powrocie liczymy od nowa.
+  Timer {
+    id: stallGuard
+    property double last: 0
+    // [WF-MARK] 15.12.2026 — ostatnia czynność: przestój podaje, po czym nastąpił
+    property string activity: ""
+    property double activityAt: 0
+    function mark(name) {
+      activity = name;
+      activityAt = Date.now();
+      console.log("WorkField [WF-MARK]: " + name);
+    }
+    interval: 100
+    repeat: true
+    running: settings.valueBool("WorkField/diagnostics/stallLog", true)
+    onTriggered: {
+      const now = Date.now();
+      if (Qt.application.state !== Qt.ApplicationActive) {
+        last = 0;
+        return;
+      }
+      if (last > 0 && now - last - interval > 300)
+        console.log("WorkField [WF-STALL]: " + Math.round(now - last - interval) + " ms" + (activity !== "" ? " after " + activity + " +" + ((last - activityAt) / 1000).toFixed(1) + "s" : ""));
+      last = now;
+    }
+  }
+  Connections {
+    target: Qt.application
+    function onStateChanged() {
+      stallGuard.last = 0;
+      stallGuard.mark(Qt.application.state === Qt.ApplicationActive ? "app active" : "app background");
+    }
+  }
+  // [WF-MARK] 15.12.2026 — znaczniki czynności widocznych z okna głównego
+  Connections {
+    target: iface
+    function onLoadProjectTriggered(path, name) {
+      stallGuard.mark("project load start");
+    }
+    function onLoadProjectEnded(path, name) {
+      stallGuard.mark("project load end");
+    }
+  }
+  Connections {
+    target: overlayFeatureFormDrawer
+    function onOpened() {
+      stallGuard.mark("form open");
+    }
+    function onClosed() {
+      stallGuard.mark("form closed");
+    }
+  }
+  Connections {
+    target: featureListForm
+    function onStateChanged() {
+      stallGuard.mark("list " + featureListForm.state);
+    }
+  }
+
   Timer {
     id: positionTimer
 
@@ -8057,6 +8118,11 @@ ApplicationWindow {
         gnssButton.followLocation(true);
       }
     });
+  }
+
+  //! [WF-MARK] 15.12.2026 — znacznik czynności z innych okien (aparat, galeria formularza)
+  function wfMark(name) {
+    stallGuard.mark(name);
   }
 
   function displayToast(message, type, action_text, action_function, stop_function, is_animation_enabled) {

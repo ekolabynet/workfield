@@ -355,6 +355,14 @@ bool NieboDziennik::zapewnijSesje()
 
 int NieboDziennik::zapisz( const QString &powod, const QString &warstwa, qint64 idObiektu )
 {
+  // WorkFieldGIS 15.12.2026 [WF-SKY-OFF] — dziennik nieba wyłączony (Piotr: „nie jest
+  // konieczne”). Każdy zapis (rytm, nowy obiekt, na żądanie) przechodzi tędy; pisał do
+  // dane.gpkg w wątku głównym. Włączenie: ustawienie WorkField/nieboEnabled = true.
+  if ( !QSettings().value( QStringLiteral( "WorkField/nieboEnabled" ), false ).toBool() )
+  {
+    ustawPrzeszkode( tr( "Dziennik nieba jest wyłączony." ) );
+    return 0;
+  }
   if ( !mZrodlo )
   {
     ustawPrzeszkode( tr( "Dziennik nie jest podpięty do odbiornika." ) );

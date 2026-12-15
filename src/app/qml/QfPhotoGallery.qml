@@ -748,26 +748,36 @@ QfWindowFrame {
     }
   }
 
+  // WorkField 15.12.2026 — [WF-GALLERY-IDLE] modele folderów DCIM (jeden na folder obiektu)
+  // działają tylko przy widocznej galerii, a ich zmiany składają listę zdjęć raz, nie raz na
+  // folder. Pomiar 15.12: 137 wątków FileInfoThread i seria rebuildPhotos() po każdym zdjęciu.
+  Timer {
+    id: rebuildTimer
+    interval: 200
+    repeat: false
+    onTriggered: photoGallery.rebuildPhotos()
+  }
+
   FolderListModel {
     id: dcimModel
     // QDir::Time = najnowsze pierwsze; odwrocenie: sortReversed: true
-    folder: photoGallery.projectDir !== "" ? "file://" + photoGallery.projectDir + "/DCIM" : ""
+    folder: photoGallery.visible && photoGallery.projectDir !== "" ? "file://" + photoGallery.projectDir + "/DCIM" : "" // [WF-GALLERY-IDLE]
     nameFilters: ["*.jpg", "*.jpeg", "*.JPG", "*.JPEG", "*.png", "*.PNG"]
     showDirs: false
     sortField: FolderListModel.Time
-    onCountChanged: photoGallery.rebuildPhotos()
+    onCountChanged: rebuildTimer.restart()
   }
 
   // Podkatalogi DCIM: konwencja zalacznikow trzyma pliki obiektu w katalogu
   // <warstwa>_<klucz>. Kosz (.kosz) jest ukryty, wiec nie wchodzi do modelu.
   FolderListModel {
     id: katalogiDcim
-    folder: photoGallery.projectDir !== "" ? "file://" + photoGallery.projectDir + "/DCIM" : ""
+    folder: photoGallery.visible && photoGallery.projectDir !== "" ? "file://" + photoGallery.projectDir + "/DCIM" : "" // [WF-GALLERY-IDLE]
     showDirs: true
     showFiles: false
     showDotAndDotDot: false
     sortField: FolderListModel.Name
-    onCountChanged: photoGallery.rebuildPhotos()
+    onCountChanged: rebuildTimer.restart()
   }
 
   Item {
@@ -786,7 +796,7 @@ QfWindowFrame {
           nameFilters: ["*.jpg", "*.jpeg", "*.JPG", "*.JPEG", "*.png", "*.PNG"]
           showDirs: false
           sortField: FolderListModel.Time
-          onCountChanged: photoGallery.rebuildPhotos()
+          onCountChanged: rebuildTimer.restart() // [WF-GALLERY-IDLE]
         }
       }
     }
