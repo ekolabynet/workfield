@@ -295,11 +295,6 @@ Drawer {
     mainWindow.close();
   }
 
-  // [WF-VALUE-UNIFY] okno ujednolicania (własny Popup na mainWindow)
-  QfValueUnify {
-    id: valueUnifyWindow
-  }
-
   QfDialog {
     id: potwierdzenieWyjscia
     parent: mainWindow.contentItem
@@ -491,7 +486,6 @@ Drawer {
     if (opened) {
       projectSection.refresh();
       stanWyposazenia.odswiez(); // [WF-BAD-LAYERS] was "brak danych" until clicked
-      projectLayersList.touchRevision++; // [WF-TOUCH-TRUTH] re-read the hand state of every layer
     }
     // WorkField: dokowany panel pamięta stan między sesjami (komputer)
     if (!modal) {
@@ -2950,18 +2944,6 @@ Drawer {
             photoGallery.openAtlas(warstwa);
           }
         }
-        // [WF-VALUE-UNIFY] 12.12.2026 (Piotr 18:06: „Nie mogę tego znaleźć”) —
-        // review the values of a field and fix typos, for the active layer
-        QfPozycjaMenu {
-          text: qsTr("Ujednolić wartości")
-          ikona: "wfg_sprawdz"
-          enabled: dashBoard.activeLayer
-          onClicked: {
-            const warstwa = dashBoard.activeLayer;
-            dashBoard.close();
-            valueUnifyWindow.openFor(warstwa);
-          }
-        }
         QfPozycjaMenu {
           text: qsTr("Eksportuj")
           ikona: "wfg_eksport"
@@ -3129,10 +3111,6 @@ Drawer {
     ListView {
       id: projectLayersList
 
-      // [WF-TOUCH-TRUTH] 14.12.2026 — bumped after every hand toggle and when
-      // the panel opens, so every row re-reads workfield/selectable from its layer
-      property int touchRevision: 0
-
       Layout.fillWidth: true
       Layout.fillHeight: true
       clip: true
@@ -3145,10 +3123,7 @@ Drawer {
         readonly property bool isVector: model.LayerType === "vectorlayer" && model.VectorLayerPointer
         readonly property var mapLayer: model.MapLayerPointer ? model.MapLayerPointer : (model.VectorLayerPointer ? model.VectorLayerPointer : null)
         readonly property string layerKind: mapLayer ? iface.layerKind(mapLayer) : ""
-        // [WF-LAYER-LIST-ROWS] 12.12.2026 — tylko wiersze typu Warstwa (Type 0 =
-        // QfFlatLayerTreeModel.Layer). Wiersz kategorii stylu zwraca wskaźnik
-        // warstwy-rodzica i udawał osobną warstwę (zrzut Piotra 12.12 15:15).
-        readonly property bool isLayerRow: mapLayer !== null && model.Type === 0 && model.Name !== undefined && model.Name !== ""
+        readonly property bool isLayerRow: mapLayer !== null && model.Name !== undefined && model.Name !== ""
         readonly property bool isWritable: isVector && !model.VectorLayerPointer.readOnly
         readonly property bool isCurrent: isVector && model.VectorLayerPointer === dashBoard.activeLayer
 
@@ -3161,34 +3136,14 @@ Drawer {
         readonly property bool crsDiffers: layerCrs !== "" && qgisProject && qgisProject.crs && layerCrs !== qgisProject.crs.authid
 
         width: projectLayersList.width
-        // [WF-LAYER-LIST-ROWS] dwie linie: nazwa + rząd przycisków (30 px)
-        height: isLayerRow ? layerNameLine.implicitHeight + 30 + 14 : 0
+        height: isLayerRow ? Math.max(44, layerNameText.implicitHeight + 16) : 0
         visible: isLayerRow
 
         background: Rectangle {
           color: isCurrent ? t.mainColor : "transparent"
         }
 
-        // [WF-LAYER-LIST-ROWS] 12.12.2026 — nazwa w osobnej linii na całą
-        // szerokość. W jednym rzędzie z ośmioma przyciskami zostawało jej
-        // ok. 70 px („dan…_FR”, zrzut Piotra 12.12). Rząd przycisków niżej
-        // bez zmian (wcięcia wewnątrz zostawione jak były).
-        contentItem: ColumnLayout {
-          spacing: 2
-
-          Text {
-            id: layerNameLine
-            Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            text: model.Name
-            font: t.tipFont
-            color: isCurrent ? t.mainOverlayColor : t.mainTextColor
-            elide: Text.ElideMiddle
-          }
-
-          RowLayout {
-          Layout.fillWidth: true
+        contentItem: RowLayout {
           // 25.09.2026 — odstep 8 -> 4. Osiem przerw miedzy olowkiem,
           // nazwa, ikona geometrii, licznikiem, magnesem, okiem,
           // etykietami i koszem zjadalo 64 px z 350 px szuflady.
@@ -3241,7 +3196,7 @@ Drawer {
           Text {
             id: layerNameText
             Layout.fillWidth: true
-            text: "" // [WF-LAYER-LIST-ROWS] nazwa jest linię wyżej; tu tylko wypełnia rząd
+            text: model.Name
             font: t.tipFont
             color: isCurrent ? t.mainOverlayColor : t.mainTextColor
             elide: Text.ElideMiddle
@@ -3340,22 +3295,16 @@ Drawer {
             height: 30
             padding: 0
             bgcolor: "transparent"
-            // [WF-TOUCH-TRUTH] 14.12.2026 — always the layer's real state (Piotr 08:07:
-            // the icon showed „off” while the layer reacted), for every layer type
-            // (OSM base = vector tiles had a toggle that changed only the icon)
-            readonly property bool selectable: (projectLayersList.touchRevision, mapLayer ? iface.layerSelectable(mapLayer) : true)
+            property bool selectable: isVector ? iface.layerSelectable(model.VectorLayerPointer) : true
             // [WF-TOUCH-ICON] This toggle is "reacts to touch" (selectable), not visibility —
             // the eye suggested the latter (Piotr, 23.10). Hand with a tapping finger.
             iconSource: t.getThemeVectorIcon(selectable ? "ic_touch_white_24dp" : "ic_touch_off_white_24dp")
             iconColor: isCurrent ? t.mainOverlayColor : t.secondaryTextColor
             opacity: selectable ? 1.0 : 0.35
             onClicked: {
-              if (!mapLayer)
-                return;
               const next = !selectable;
-              iface.setLayerSelectable(mapLayer, next);
-              projectLayersList.touchRevision++;
-              console.log("WorkField [WF-TOUCH-TRUTH]: " + model.Name + " selectable = " + iface.layerSelectable(mapLayer));
+              iface.setLayerSelectable(model.VectorLayerPointer, next);
+              selectable = next;
               displayToast(next ? qsTr("%1: reaguje na dotknięcie").arg(model.Name) : qsTr("%1: nie reaguje na dotknięcie").arg(model.Name));
             }
           }
@@ -3390,7 +3339,6 @@ Drawer {
             }
           }
         }
-        } // [WF-LAYER-LIST-ROWS] koniec ColumnLayout
 
         onClicked: {
           if (isWritable)
@@ -3448,18 +3396,16 @@ Drawer {
             }
           }
           QfPozycjaMenu {
-            // [WF-STYLE-IMPORT-NAME] 14.12.2026 — Piotr 17:01: a file from anywhere on disk
-            // (also Downloads) is an import; „Wczytaj styl” stays for the project's style list
-            text: qsTr("Importuj styl")
+            text: qsTr("Wczytaj styl")
             polka: "zaawansowana" // [WF-POLKA-ZAAWANSOWANE]
             ikona: "wfg_otworz"
             enabled: dashBoard.activeLayer !== null
             // [WF-FILE-BROWSER] 24.10.2026 — the "Files" window (start: this project)
             onClicked: fileBrowser.pickFile({
-                                              "title": qsTr("Importuj styl warstwy z pliku"),
+                                              "title": qsTr("Wczytaj styl warstwy"),
                                               "pattern": /\.qml$/i,
                                               "place": "projekt",
-                                              "confirmText": qsTr("Importuj"),
+                                              "confirmText": qsTr("Wczytaj"),
                                               "done": function (sciezka) {
                                                 const wynik = procesyStylu.wczytajStyl(dashBoard.activeLayer, sciezka);
                                                 displayToast(wynik === "" ? qsTr("Styl wczytany") : wynik);

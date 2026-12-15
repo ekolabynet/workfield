@@ -36,47 +36,6 @@ QfWindowFrame {
   property int symbolKind: -1
   property int currentStrokeStyle: -1
   property int currentMarkerShape: -1
-  //! [WF-CATEGORY-SHAPE] 12.12.2026 — marker shapes offered for categories
-  //! (Qgis::MarkerShape: 0 square, 4 triangle, 8 circle, 9 cross, 6 star)
-  readonly property var markerShapeChoices: [{
-      "s": 0,
-      "n": qsTr("Kwadrat")
-    }, {
-      "s": 4,
-      "n": qsTr("Trójkąt")
-    }, {
-      "s": 8,
-      "n": qsTr("Koło")
-    }, {
-      "s": 9,
-      "n": qsTr("Krzyż")
-    }, {
-      "s": 6,
-      "n": qsTr("Gwiazda")
-    }]
-
-  function markerShapeName(shape) {
-    for (let i = 0; i < markerShapeChoices.length; i++)
-      if (markerShapeChoices[i].s === shape)
-        return markerShapeChoices[i].n;
-    return qsTr("Kształt");
-  }
-
-  function nextMarkerShape(shape) {
-    for (let i = 0; i < markerShapeChoices.length; i++)
-      if (markerShapeChoices[i].s === shape)
-        return markerShapeChoices[(i + 1) % markerShapeChoices.length].s;
-    return markerShapeChoices[0].s;
-  }
-
-  function setCategoryShape(categoryIndex, shape) {
-    if (!styleTargetLayer)
-      return;
-    LayerUtils.setCategoryMarkerShape(styleTargetLayer, categoryIndex, shape);
-    categoryEntries = LayerUtils.rendererCategories(styleTargetLayer);
-    if (styleTargetMapLayer)
-      projectInfo.saveLayerStyle(styleTargetMapLayer);
-  }
   property bool categoriesVisible: false
   property var categoryEntries: []
   property real strokeWidthValue: 0
@@ -142,9 +101,6 @@ QfWindowFrame {
   property color labelColor: "black"
   property bool labelBufferOn: true
   property color labelBufferColor: "white"
-  //! [WF-LABEL-DISTANCE] 12.12.2026 — "px" or "pct", and the value in that mode
-  property string labelDistanceMode: "px"
-  property real labelDistanceValue: 0
   property string pendingField: ""
   property int pendingClassCount: 5
   /**
@@ -494,8 +450,6 @@ QfWindowFrame {
 
   //! WorkField: rampa uzywana przy zakladaniu i przemalowywaniu klasyfikacji
   property string pendingRamp: "Turbo"
-  //! [WF-RAMPS] 12.12.2026 — the family that narrows the ramp list (like cpt-city)
-  property string rampFamily: "Wszystkie"
   //! WorkField: stan znaczników wierzchołka, odświeżany po każdej zmianie.
   property var vertexCfg: ({
       "present": false,
@@ -896,20 +850,6 @@ QfWindowFrame {
               font: QfTheme.tinyFont
               color: QfTheme.secondaryTextColor
               elide: Text.ElideRight
-            }
-          }
-
-          // WorkField 12.12.2026 [WF-VALUE-UNIFY] — przegląd wartości pól
-          // i poprawianie literówek (Piotr, T8).
-          QfButton {
-            Layout.fillWidth: true
-            visible: jestWektor
-            text: qsTr("Ujednolić wartości…")
-            onClicked: {
-              const vl = layerTree.data(index, QfFlatLayerTreeModel.VectorLayerPointer);
-              close();
-              dashBoard.visible = false;
-              valueUnify.openFor(vl);
             }
           }
 
@@ -1658,31 +1598,6 @@ QfWindowFrame {
               }
             }
 
-            // [WF-RAMPS] 12.12.2026 (Piotr 19:50: „podziel na rodziny, jak cpt-city”)
-            RowLayout {
-              Layout.fillWidth: true
-              Layout.leftMargin: 8
-              Layout.rightMargin: 8
-              spacing: 6
-              visible: trybWidoku === "categorized" || trybWidoku === "graduated"
-
-              Text {
-                Layout.preferredWidth: 52
-                text: qsTr("Rodzina")
-                font: Theme.defaultFont
-                color: Theme.mainTextColor
-              }
-
-              ComboBox {
-                id: rampFamilyCombo
-                Layout.fillWidth: true
-                font: Theme.defaultFont
-                model: LayerUtils.colorRampFamilies()
-                currentIndex: Math.max(0, model.indexOf(rampFamily))
-                onActivated: rampFamily = currentText
-              }
-            }
-
             // WorkField 19.08.2026: wybor rampy kolorow. Rampa jest AUTOMATEM —
             // daje sensowny start przy kilkudziesieciu kategoriach; pojedyncze
             // kategorie poprawia sie potem paleta Materialize.
@@ -1705,7 +1620,7 @@ QfWindowFrame {
 
                             Layout.fillWidth: true
                             font: Theme.defaultFont
-                            model: LayerUtils.colorRampNamesInFamily(rampFamily)
+                            model: LayerUtils.colorRampNames()
                             currentIndex: Math.max(0, model.indexOf(pendingRamp))
 
                             // WorkField 19.08.2026: nazwa rampy nic nie mowi o tym, jak
@@ -2101,36 +2016,6 @@ QfWindowFrame {
               color: Theme.mainTextColor
             }
 
-            // [WF-CATEGORY-SHAPE] 12.12.2026 (Frontowa, T4: „przy Kategoria nie da
-            // się wybrać symbolu”) — one shape for every category of a point layer
-            Flow {
-              Layout.fillWidth: true
-              Layout.leftMargin: 4
-              spacing: 6
-              visible: rodzajStylu === 0
-
-              Text {
-                height: 32
-                verticalAlignment: Text.AlignVCenter
-                text: qsTr("Kształt wszystkich:")
-                font: Theme.tipFont
-                color: Theme.mainTextColor
-              }
-
-              Repeater {
-                model: markerShapeChoices
-
-                delegate: QfButton {
-                  required property var modelData
-                  text: modelData.n
-                  font.pointSize: Theme.tinyFont.pointSize
-                  bgcolor: Theme.controlBackgroundAlternateColor
-                  color: Theme.mainTextColor
-                  onClicked: setCategoryShape(-1, modelData.s)
-                }
-              }
-            }
-
             ListView {
               id: categoryList
 
@@ -2181,17 +2066,6 @@ QfWindowFrame {
                         });
                       }
                     }
-                  }
-
-                  // [WF-CATEGORY-SHAPE] the shape of this category; a tap gives the next one
-                  QfButton {
-                    visible: rodzajStylu === 0
-                    Layout.preferredWidth: 84
-                    text: markerShapeName(modelData.shape)
-                    font.pointSize: Theme.tinyFont.pointSize
-                    bgcolor: Theme.controlBackgroundAlternateColor
-                    color: Theme.mainTextColor
-                    onClicked: setCategoryShape(index, nextMarkerShape(modelData.shape))
                   }
 
                   Text {
@@ -2600,86 +2474,6 @@ QfWindowFrame {
               }
             }
 
-            // [WF-LABEL-DISTANCE] 12.12.2026 (Piotr 20:30: „odległość etykiety od
-            // obiektu w pikselach lub w % wielkości etykiety”)
-            RowLayout {
-              Layout.fillWidth: true
-              Layout.leftMargin: 8
-              Layout.rightMargin: 8
-              spacing: 6
-              visible: labelsOn
-
-              Text {
-                text: qsTr("Odległość")
-                font: Theme.defaultFont
-                color: Theme.mainTextColor
-              }
-
-              Repeater {
-                model: [{
-                    "m": "px",
-                    "n": "px"
-                  }, {
-                    "m": "pct",
-                    "n": "%"
-                  }]
-
-                delegate: QfButton {
-                  required property var modelData
-                  Layout.preferredWidth: 48
-                  text: modelData.n
-                  font.pointSize: Theme.tipFont.pointSize
-                  bgcolor: labelDistanceMode === modelData.m ? Theme.mainColor : Theme.controlBackgroundAlternateColor
-                  color: labelDistanceMode === modelData.m ? Theme.mainOverlayColor : Theme.mainTextColor
-                  onClicked: {
-                    if (labelDistanceMode === modelData.m)
-                      return;
-                    const vl = labelPanel.currentLayer();
-                    if (!vl)
-                      return;
-                    // a sensible start in the other unit: 2 px, 50 %
-                    labelDistanceMode = modelData.m;
-                    labelDistanceValue = modelData.m === "pct" ? 50 : 2;
-                    LayerUtils.setLabelDistance(vl, labelDistanceValue, labelDistanceMode);
-                    labelPanel.persist();
-                  }
-                }
-              }
-
-              Item {
-                Layout.fillWidth: true
-              }
-            }
-
-            // the slider on its own row: in one row with the buttons it made the
-            // panel wider than the screen (Piotr's screenshot 20:40)
-            RowLayout {
-              Layout.fillWidth: true
-              Layout.leftMargin: 8
-              Layout.rightMargin: 8
-              spacing: 6
-              visible: labelsOn
-
-              QfSlider {
-                Layout.fillWidth: true
-                from: 0
-                to: labelDistanceMode === "pct" ? 200 : 30
-                stepSize: labelDistanceMode === "pct" ? 10 : 1
-                value: labelDistanceValue
-                suffixText: labelDistanceMode === "pct" ? " %" : " px"
-                height: 40
-
-                onMoved: function () {
-                  const vl = labelPanel.currentLayer();
-                  if (!vl)
-                    return;
-                  labelDistanceValue = value;
-                  LayerUtils.setLabelDistance(vl, value, labelDistanceMode);
-                  labelPanel.persist();
-                }
-              }
-            }
-
             Text {
               Layout.fillWidth: true
               Layout.leftMargin: 4
@@ -2999,8 +2793,6 @@ QfWindowFrame {
       labelColor = ls.color !== undefined ? ls.color : "black";
       labelBufferOn = ls.bufferEnabled === true;
       labelBufferColor = ls.bufferColor !== undefined ? ls.bufferColor : "white";
-      labelDistanceMode = ls.distanceMode === "pct" ? "pct" : "px";
-      labelDistanceValue = ls.distanceMode === "pct" ? ls.distancePercent : (ls.distanceMode === "px" ? ls.distance : 0);
       vertexCfg = LayerUtils.vertexMarkerConfig(styleLayer);
     }
     if (symbologyVisible) {
@@ -3062,12 +2854,6 @@ QfWindowFrame {
 
   function isShowFeaturesListButtonVisible() {
     return layerTree.data(index, QfFlatLayerTreeModel.IsValid) && layerTree.data(index, QfFlatLayerTreeModel.LayerType) === 'vectorlayer';
-  }
-
-  // [WF-VALUE-UNIFY] okno ujednolicania — własny Popup na mainWindow, zostaje
-  // otwarte po zamknięciu właściwości warstwy
-  QfValueUnify {
-    id: valueUnify
   }
 
   function isShowVisibleFeaturesListDropdownVisible() {

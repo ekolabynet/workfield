@@ -139,8 +139,6 @@ Popup {
 
   onAboutToHide: {
     captureLoaderActivated = false;
-    // WorkField 15.12.2026 — [WF-CAMERA-PREVIEW] podgląd w rozmiarze ekranu, nie w pełnej rozdzielczości aparatu; zwalniany po zamknięciu (teren: +124 MB grafiki na zdjęcie)
-    photoPreview.source = "";
   }
 
   QfCameraPermission {
@@ -525,9 +523,6 @@ Popup {
       cache: false
       fillMode: Image.PreserveAspectFit
       smooth: true
-      // WorkField 15.12.2026 — [WF-CAMERA-PREVIEW] podgląd w rozmiarze ekranu, nie w pełnej rozdzielczości aparatu; zwalniany po zamknięciu (teren: +124 MB grafiki na zdjęcie)
-      sourceSize.width: Math.ceil(Math.max(Screen.width, Screen.height) * Screen.devicePixelRatio)
-      sourceSize.height: Math.ceil(Math.max(Screen.width, Screen.height) * Screen.devicePixelRatio)
 
       rotation: cameraItem.userRotation
       transform: Scale {

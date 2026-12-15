@@ -73,10 +73,7 @@ void QfIdentifyTool::identify( const QPointF &point ) const
       continue;
 
     // WorkField: warstwy moga byc wylaczone z reagowania na dotkniecie mapy
-    // [WF-BASEMAP-NOTOUCH] 14.12.2026 — bez zapisanego ustawienia reaguja tylko
-    // zwykle warstwy wektorowe; podklady (rastry, kafle wektorowe) nie
-    const bool defaultSelectable = layer->type() == Qgis::LayerType::Vector;
-    if ( !layer->customProperty( QStringLiteral( "workfield/selectable" ), defaultSelectable ).toBool() )
+    if ( !layer->customProperty( QStringLiteral( "workfield/selectable" ), true ).toBool() )
       continue;
 
     if ( QgsVectorLayer *vl = qobject_cast<QgsVectorLayer *>( layer ) )

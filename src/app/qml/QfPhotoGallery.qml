@@ -475,29 +475,14 @@ QfWindowFrame {
     zakladkaAtlasu.start(atlasStartLayer, atlasStartFid);
   }
 
-  //! [WF-LAYER-TABLE] 12.12.2026 — the compact attribute table of a map layer
-  //! (Piotr, Frontowa T7: „zamiast obecnej”); the file browser of tables below
+  //! [WF-ATTRIBUTE-TABLE] the attribute table of \a layer (from the layer's properties)
   function openTableFor(layer) {
-    if (layer) {
-      layerTable.openFor(layer);
-      return;
-    }
-    openTableBrowser(layer);
-  }
-
-  //! [WF-ATTRIBUTE-TABLE] the table browser (GPKG/CSV files) on \a layer's table
-  function openTableBrowser(layer) {
     startowyKatalog = "";
     warstwaTabeli = layer;
     startowaZakladka = tabTable;
     open();
   }
   onLayerFilterChanged: rebuildPhotos()
-
-  // [WF-LAYER-TABLE] the compact attribute table (its own Popup on mainWindow)
-  QfLayerTable {
-    id: layerTable
-  }
 
   // <warstwa>_<yyyyMMdd_hhmmss>[_zzz] -> warstwa; image_0003 -> image (stary aparat)
   // Konwencja załączników dokłada klucz obiektu: <warstwa>_<fid>_<data>_<ms>,

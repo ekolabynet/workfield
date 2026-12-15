@@ -24,39 +24,7 @@ QfWindowFrame {
     sourcePath = path;
     entries = LayerUtils.vectorSubLayers(path);
     if (entries.length === 0) {
-      // [WF-RASTER-GPKG] 14.12.2026 — Piotr 16:53: a raster GPKG with tiles could not be
-      // added via Warstwy → Dodaj z pliku, because only vector sublayers were looked for.
-      // A file without vector layers is now tried as a raster and attached in place
-      // (basemaps are not imported into the project database).
-      // v2 14.12.2026 17:02 — NOT iface.addRasterLayerToProject(): that one is for elevation
-      // data and computes full band statistics (reads the whole tile pyramid) — it crashed
-      // the app on an orthophoto GPKG. Plain load keeps the default (RGB) rendering.
-      const rasterName = FileUtils.fileName(path).replace(/\.[^.]+$/, "");
-      const rasterLayer = LayerUtils.loadRasterLayer(path, rasterName);
-      // v3 14.12.2026 17:10 — logcat: SIGSEGV in QfFlatLayerTreeModelBase::data, the same
-      // stack as [WF-OSM-MOVE] 24.11. naDol() clones the node and deletes the old one with
-      // its legend nodes (R, G, B bands); the flat list must be frozen while that happens
-      // and rebuilt afterwards. Someone else's freeze is left alone.
-      const tree = (typeof dashBoard !== "undefined") ? dashBoard.layerTree : null;
-      const ownFreeze = tree && !tree.isFrozen;
-      if (ownFreeze)
-        tree.freeze();
-      let rasterAdded = false;
-      try {
-        rasterAdded = rasterLayer && rasterLayer.isValid && ProjectUtils.addMapLayer(qgisProject, rasterLayer);
-        if (rasterAdded)
-          NarzedziaProjektu.naDol(qgisProject, rasterLayer);
-      } finally {
-        if (ownFreeze)
-          tree.unfreeze(true);
-      }
-      if (rasterAdded) {
-        displayToast(qsTr("Wczytano warstwę rastrową: %1").arg(rasterName));
-        if (typeof qfieldLocalDataPickerScreen !== "undefined")
-          qfieldLocalDataPickerScreen.visible = false;
-      } else {
-        displayToast(qsTr("Nie znaleziono w pliku warstw wektorowych ani rastra"), "warning");
-      }
+      displayToast(qsTr("Nie znaleziono warstw wektorowych"));
       return;
     }
     if (entries.length === 1) {

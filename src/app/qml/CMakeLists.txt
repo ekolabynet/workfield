@@ -55,7 +55,6 @@ set(QFIELD_APP_QML_FILES
     QfProjektZCAD.qml
     QfPanelAkcji.qml
     QfPhotoGallery.qml
-    QfLayerTable.qml
     QfPodgladStylu.qml
     QfPodklady.qml
     QfPozycjaMenu.qml

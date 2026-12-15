@@ -41,7 +41,6 @@ set(QFIELD_GUI_QML_FILES
     QfInformationPopup.qml
     QfLayerLoginDialog.qml
     QfLayerTreeItemProperties.qml
-    QfValueUnify.qml
     QfLegend.qml
     QfLocationMarker.qml
     QfLocatorItem.qml
