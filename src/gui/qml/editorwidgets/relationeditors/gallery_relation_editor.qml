@@ -768,6 +768,9 @@ QfRelationEditorBase {
               fillMode: Image.PreserveAspectCrop
               asynchronous: true
               autoTransform: true
+              // WorkField 15.12.2026 — [WF-THUMB-SIZE] miniatura w małym rozmiarze, nie w pełnej rozdzielczości aparatu (teren: hamowanie po dodaniu zdjęć)
+              sourceSize.width: 192
+              sourceSize.height: 192
               visible: attachmentIsImage
               source: attachmentIsImage ? QfUrlUtils.fromString(attachmentFullPath) : ""
 
@@ -1145,6 +1148,9 @@ QfRelationEditorBase {
           asynchronous: true
           autoTransform: true
           cache: true
+          // WorkField 15.12.2026 — [WF-THUMB-SIZE] miniatura w małym rozmiarze, nie w pełnej rozdzielczości aparatu (teren: hamowanie po dodaniu zdjęć)
+          sourceSize.width: 640
+          sourceSize.height: 640
           visible: !attachmentIsVideo && !attachmentIsAudio
           source: (attachmentIsVideo || attachmentIsAudio) ? "" : QfUrlUtils.fromString(attachmentFullPath)
 

@@ -603,7 +603,14 @@ void QfAttributeFormModelBase::buildForm( QgsAttributeEditorContainer *container
         // WFG (biblioteki QGIS 4) pinezki nie było przy żadnym polu (Piotr,
         // teren Frontowa 12.12). Pozwalamy zapamiętać każde edytowalne pole,
         // jak w projektach QGIS 3. Było: polityka != NotAllowed || wersja < 4.
-        const bool canRemember = !mLayer->editFormConfig().readOnly( fieldIndex );
+        // [WF-REMEMBER-NO-IDENTITY] 14.12.2026 — never the identity fields (uuid,
+        // PARENT_UUID) nor the file key (fid): with "remember all" every new tree
+        // got the uuid of the previous one (Frontowa 14.12: 18 trees, one uuid).
+        const QString rememberProvider = mLayer->providerType();
+        const bool rememberFileKey = ( rememberProvider == QLatin1String( "ogr" ) || rememberProvider == QLatin1String( "spatialite" ) ) && mLayer->primaryKeyAttributes().contains( fieldIndex );
+        // WorkFieldGIS 15.12.2026 [WF-REMEMBER-BACK] — wraca zasada sprzed 12.12: pinezka tylko przy polu z jawną
+        // polityką ponownego użycia (albo w projekcie QGIS < 4); uuid i klucz pliku nadal nigdy.
+        const bool canRemember = ( mLayer->editFormConfig().reuseLastValuePolicy( fieldIndex ) != Qgis::AttributeFormReuseLastValuePolicy::NotAllowed || QgsProject::instance()->lastSaveVersion().majorVersion() < 4 ) && !rememberFileKey && !FeatureIdentity::isIdentityField( mLayer->fields().at( fieldIndex ).name() );
         item->setData( canRemember, QfAttributeFormModel::CanRememberValue );
         if ( canRemember )
         {

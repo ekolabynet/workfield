@@ -578,10 +578,8 @@ void QfProjectInfo::restoreSettings( QString &projectFilePath, QgsProject *proje
         const QStringList fieldNames = rememberedFields.keys();
         for ( const QString &fieldName : fieldNames )
         {
-          // WorkFieldGIS 12.12.2026 [WF-REMEMBER-ALL] — zapamiętane pola wracają
-          // także z domyślnym NotAllowed (QGIS 4); pomijamy tylko pola, których
-          // już nie ma w warstwie.
-          if ( vlayer->fields().indexFromName( fieldName ) >= 0 )
+          // WorkFieldGIS 15.12.2026 [WF-REMEMBER-BACK] — jak przed 12.12
+          if ( config.reuseLastValuePolicy( vlayer->fields().indexFromName( fieldName ) ) != Qgis::AttributeFormReuseLastValuePolicy::NotAllowed || project->lastSaveVersion().majorVersion() < 4 )
           {
             config.setReuseLastValuePolicy( vlayer->fields().indexFromName( fieldName ), rememberedFields[fieldName].toBool() ? Qgis::AttributeFormReuseLastValuePolicy::AllowedDefaultOn : Qgis::AttributeFormReuseLastValuePolicy::AllowedDefaultOff );
           }
