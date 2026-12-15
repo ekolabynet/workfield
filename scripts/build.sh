@@ -34,8 +34,8 @@ fi
 # WorkFieldGIS 19.10.2026 — numeracja jak w QGIS (decyzja Piotra): PARZYSTE
 # = wydania oficjalne (0.14.0), NIEPARZYSTE = buildy robocze (0.15.x).
 # Wydanie oficjalne budowac z BUMP=0, zeby nie wyszlo 0.14.1.
-export APP_VERSION_NUM="${APP_VERSION_NUM:-0.14.51}"
-export APP_CODENAME="${APP_CODENAME:-Fractal Fir}"
+export APP_VERSION_NUM="${APP_VERSION_NUM:-0.16.0}"
+export APP_CODENAME="${APP_CODENAME:-Generic Ginkgo}"
 # APP_VERSION (CPack, link do wydania w oknie "O programie") z tego samego zrodla
 export APP_VERSION=${APP_VERSION:-v$APP_VERSION_NUM}
 # versionCode = major*10000 + minor*100 + patch: rosnie takze przy 0.10.x i 1.0.0
