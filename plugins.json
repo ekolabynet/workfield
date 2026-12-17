@@ -90,6 +90,66 @@
     "author": "ekolabynet"
   },
   {
+    "uuid": "workfield-celownik",
+    "name": "WorkField Celownik GNSS",
+    "description": "Czerwony celownik z biala obwodka na pozycji GNSS, dobrze widoczny na tle drzew (v0.1)",
+    "version": "0.1",
+    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-celownik-v0.1.zip",
+    "icon": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/icon_celownik.svg",
+    "homepage": "https://github.com/ekolabynet/workfield",
+    "author": "ekolabynet"
+  },
+  {
+    "uuid": "workfield-dokladnosc",
+    "name": "WorkField Dokladnosc GNSS",
+    "description": "Prawdziwy blad pozycji nie-FIX po fakcie: odczyty podczas stania (akcelerometr) porownane z pozniejszym FIX, wspolczynnik k, k95, pliki CSV (v0.1)",
+    "version": "0.1",
+    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-dokladnosc-v0.1.zip",
+    "icon": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/icon_dokladnosc.svg",
+    "homepage": "https://github.com/ekolabynet/workfield",
+    "author": "ekolabynet"
+  },
+  {
+    "uuid": "workfield-dokursora",
+    "name": "WorkField Do kursora",
+    "description": "Przesuwa mape na kursor (celownik, GNSS albo srodek) i powieksza do zadanego widoku, domyslnie 20 m; podwojne stukniecie: pasek szerokosci (v0.3)",
+    "version": "0.3",
+    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-dokursora-v0.3.zip",
+    "icon": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/icon_dokursora.svg",
+    "homepage": "https://github.com/ekolabynet/workfield",
+    "author": "ekolabynet"
+  },
+  {
+    "uuid": "workfield-obrot",
+    "name": "WorkField Obrot mapy",
+    "description": "Obrot mapy 2D: kolo obrotu jak w AutoCAD, pasek -45..+90 stopni, kompas, suwak dokladnego kata (v0.2)",
+    "version": "0.2",
+    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-obrot-v0.2.zip",
+    "icon": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/icon_obrot.svg",
+    "homepage": "https://github.com/ekolabynet/workfield",
+    "author": "ekolabynet"
+  },
+  {
+    "uuid": "workfield-siatka",
+    "name": "WorkField Siatka",
+    "description": "Siatka linii albo krzyzy geodezyjnych w ukladzie projektu, domyslnie co 50 m; podwojne stukniecie: pasek rodzaju i rozstawu (v0.3)",
+    "version": "0.3",
+    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-siatka-v0.3.zip",
+    "icon": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/icon_siatka.svg",
+    "homepage": "https://github.com/ekolabynet/workfield",
+    "author": "ekolabynet"
+  },
+  {
+    "uuid": "workfield-zlicz",
+    "name": "WorkField Zlicz drzewa",
+    "description": "Liczba drzew (punktow) w kazdym poligonie na mapie; stukniecie w liczbe: wykaz gatunkow (v0.2)",
+    "version": "0.2",
+    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-zlicz-v0.2.zip",
+    "icon": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/icon_zlicz.svg",
+    "homepage": "https://github.com/ekolabynet/workfield",
+    "author": "ekolabynet"
+  },
+  {
     "uuid": "qfield-osrm-routing",
     "name": "OSRM Routing",
     "description": "Provides routing visualization within QField",
