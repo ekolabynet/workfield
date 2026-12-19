@@ -150,6 +150,16 @@
     "author": "ekolabynet"
   },
   {
+    "uuid": "workfield-zdjecia",
+    "name": "WorkField Zdjecia drzew",
+    "description": "Obwodka wokol pnia: roz - drzewo bez zdjec, bursztyn - jedno zdjecie (dziala ze stylem WFG_korony_szybki) (v0.1)",
+    "version": "0.1",
+    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-zdjecia-v0.1.zip",
+    "icon": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/icon_zdjecia.svg",
+    "homepage": "https://github.com/ekolabynet/workfield",
+    "author": "ekolabynet"
+  },
+  {
     "uuid": "qfield-osrm-routing",
     "name": "OSRM Routing",
     "description": "Provides routing visualization within QField",
