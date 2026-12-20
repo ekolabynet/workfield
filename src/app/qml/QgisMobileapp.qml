@@ -1809,6 +1809,75 @@ ApplicationWindow {
       console.log("WorkField [WF-DEFER-FORM]: formularz dodawania dostaje warstwę");
     }
   }
+  // WorkFieldGIS 20.12.2026 [WF-DOUBLETAP-EDIT] [WF-LONGPRESS-MOVE] — w trybie rysowania (ołówek przy warstwie)
+  // gesty na obiekcie TEJ warstwy: dwukrotne stuknięcie otwiera formularz od razu do edycji, przytrzymanie palca
+  // włącza przenoszenie (mapa pod celownik i zatwierdzenie). Pojedyncze stuknięcie, gesty poza obiektem
+  // i gesty na innych warstwach działają jak dotąd (przybliżenie, menu mapy). Własne wskazanie
+  // (wfGestureIdentify) nie rusza listy obiektów, dopóki gest nie trafi w obiekt warstwy rysowanej.
+  QfMultiFeatureListModel {
+    id: wfGestureModel
+  }
+  QfIdentifyTool {
+    id: wfGestureIdentify
+    mapSettings: mapCanvas.mapSettings
+    model: wfGestureModel
+    searchRadiusMm: 3
+  }
+  function wfActiveFeatureAt(point) {
+    const layer = dashBoard.activeLayer;
+    if (stateMachine.state !== "digitize" || !layer || layer.readOnly)
+      return null;
+    if (featureListForm.canvasOperationRequested || overlayFeatureFormDrawer.opened || featureListForm.state === "FeatureFormEdit")
+      return null;
+    wfGestureIdentify.identify(point);
+    // role QfMultiFeatureListModel: FeatureIdRole = Qt::UserRole + 1 (257), LayerRole = Qt::UserRole + 6 (262)
+    for (let i = 0; i < wfGestureModel.rowCount(); i++) {
+      const idx = wfGestureModel.index(i, 0);
+      const l = wfGestureModel.data(idx, 262);
+      if (l && l.id === layer.id)
+        return wfGestureModel.data(idx, 257);
+    }
+    return null;
+  }
+  function wfDoubleTapEdit(point) {
+    const fid = wfActiveFeatureAt(point);
+    if (fid === null || fid === undefined)
+      return false;
+    const layer = dashBoard.activeLayer;
+    if (trackingModel.featureInTracking(layer, fid)) {
+      displayToast(qsTr("Stop tracking this feature to edit attributes"));
+      return true;
+    }
+    featureListForm.multiSelection = false;
+    featureListForm.model.setFeatures(layer, '@id = ' + fid);
+    featureListForm.selection.focusedItem = 0;
+    featureListForm.state = "FeatureForm";
+    Qt.callLater(() => {
+      if (featureListForm.state === "FeatureForm")
+        featureListForm.state = "FeatureFormEdit";
+    });
+    console.log("WorkField [WF-DOUBLETAP-EDIT]: " + layer.name + " fid " + fid);
+    return true;
+  }
+  function wfLongPressMove(point) {
+    const fid = wfActiveFeatureAt(point);
+    if (fid === null || fid === undefined)
+      return false;
+    const layer = dashBoard.activeLayer;
+    if (trackingModel.featureInTracking(layer, fid)) {
+      displayToast(qsTr("Stop tracking this feature to edit geometry"));
+      return true;
+    }
+    featureListForm.model.setFeatures(layer, '@id = ' + fid);
+    featureListForm.selection.focusedItem = 0;
+    featureListForm.multiSelection = true;
+    featureListForm.selection.toggleSelectedItem(0);
+    featureListForm.state = "FeatureList";
+    moveFeaturesToolbar.initializeMoveFeatures();
+    displayToast(qsTr("Przenoszenie: przesuń mapę, aż obiekt będzie pod celownikiem, i zatwierdź"));
+    console.log("WorkField [WF-LONGPRESS-MOVE]: " + layer.name + " fid " + fid);
+    return true;
+  }
   Connections {
     target: overlayFeatureFormDrawer
     function onOpened() {
@@ -2353,6 +2422,8 @@ ApplicationWindow {
           if (geometryEditorsToolbar.canvasLongPressed(point)) {
             return;
           }
+          if (mainWindow.wfLongPressMove(point)) // [WF-LONGPRESS-MOVE]
+            return;
           canvasMenu.point = mapCanvas.mapSettings.screenToCoordinate(point);
           canvasMenu.popup(point.x, point.y);
           identifyTool.isMenuRequest = true;
@@ -2393,6 +2464,8 @@ ApplicationWindow {
               return;
             }
           }
+          if (mainWindow.wfDoubleTapEdit(point)) // [WF-DOUBLETAP-EDIT]
+            return;
           mapCanvasWrapper.zoomByFactor(Qt.point(point.x, point.y), 0.8);
         }
       }

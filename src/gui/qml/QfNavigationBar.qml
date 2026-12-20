@@ -110,7 +110,7 @@ Rectangle {
 
     Text {
       // Insure that the text is always visually centered by using the same left and right margin
-      property double balancedMargin: Math.max((cancelButton.visible ? cancelButton.width : 0) + (previousButton.visible ? previousButton.width : 0) + (nextButton.visible ? nextButton.width : 0) + (multiClearButton.visible ? multiClearButton.width : 0), (saveButton.visible ? saveButton.width : 0) + (editButton.visible ? editButton.width : 0) + (editGeomButton.visible ? editGeomButton.width : 0) + (digitizeToggle.visible ? digitizeToggle.width : 0) + (zalacznikButton.visible ? zalacznikButton.width : 0) + (multiEditButton.visible ? multiEditButton.width : 0) + (menuButton.visible ? menuButton.width : 0))
+      property double balancedMargin: Math.max((cancelButton.visible ? cancelButton.width : 0) + (previousButton.visible ? previousButton.width : 0) + (nextButton.visible ? nextButton.width : 0) + (multiClearButton.visible ? multiClearButton.width : 0), (saveButton.visible ? saveButton.width : 0) + (editButton.visible ? editButton.width : 0) + (editGeomButton.visible ? editGeomButton.width : 0) + (moveButton.visible ? moveButton.width : 0) + (digitizeToggle.visible ? digitizeToggle.width : 0) + (zalacznikButton.visible ? zalacznikButton.width : 0) + (multiEditButton.visible ? multiEditButton.width : 0) + (menuButton.visible ? menuButton.width : 0))
       font: Theme.strongFont
       color: Theme.mainOverlayColor
       anchors.left: parent.left
@@ -357,7 +357,7 @@ Rectangle {
     visible: toolBar.state === "Navigation" && (projectInfo.editRights || editButton.isCreatedCloudFeature)
     round: true
 
-    anchors.right: editGeomButton.left
+    anchors.right: moveButton.left
     anchors.top: parent.top
     anchors.topMargin: toolBar.topMargin + 5
 
@@ -373,6 +373,26 @@ Rectangle {
       stateMachine.state = rysuje ? "browse" : "digitize";
       displayToast(rysuje ? qsTr("Przeglądanie") : qsTr("Rysowanie: %1").arg(dashBoard.activeLayer ? dashBoard.activeLayer.name : ""));
     }
+  }
+
+  QfToolButton {
+    id: moveButton
+
+    // WorkFieldGIS 20.12.2026 [WF-MOVE-BUTTON] — „Przenieś” wprost na pasku formularza (było tylko w menu ⋮).
+    // v2: nie zależy od edycji geometrii — ta jest ukryta dla warstw punktowych (pojedynczy punkt), a drzewa to punkty
+    visible: toolBar.state === "Navigation" && !!selection && !!selection.focusedLayer && selection.focusedLayer.supportsEditing && !!selection.focusedGeometry && !selection.focusedGeometry.isNull && !featureForm.model.featureModel.geometryEditingLocked && (projectInfo.editRights || editButton.isCreatedCloudFeature)
+    anchors.right: editGeomButton.left
+    anchors.top: parent.top
+    anchors.topMargin: toolBar.topMargin + 5
+
+    iconSource: Theme.getThemeVectorIcon("ic_move_white_24dp")
+    iconColor: Theme.mainOverlayColor
+
+    width: visible ? QfTheme.toolButtonSize : 0
+    height: QfTheme.toolButtonSize
+    clip: true
+
+    onClicked: toolBar.moveClicked()
   }
 
   QfToolButton {

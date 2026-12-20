@@ -105,6 +105,15 @@ if(ANDROID AND ANDROIDDEPLOYQT_EXECUTABLE)
     file(REMOVE_RECURSE ${ANDROID_TEMPLATE_FOLDER}/src)
     file(COPY ${CMAKE_SOURCE_DIR}/platform/android/ DESTINATION ${ANDROID_TEMPLATE_FOLDER}/)
     file(REMOVE ${ANDROID_TEMPLATE_FOLDER}/res/drawable/splash.xml.in)
+    # WorkFieldGIS 20.12.2026 [WF-DEV-ICON] — kopia całego platform/android/ (wyżej) nadpisywała warstwę ikony
+    # ustawioną dla DEV w CMakeLists.txt: APK DEV 0.17.9 miał malinowy pięciokąt. Podmiana PO kopii; plik *_dev.xml
+    # nie zostaje w szablonie (wydana aplikacja go nie potrzebuje).
+    if(APP_PACKAGE_NAME STREQUAL "appdev" AND EXISTS "${CMAKE_SOURCE_DIR}/platform/android/res/drawable/ic_launcher_foreground_dev.xml")
+      file(COPY_FILE "${CMAKE_SOURCE_DIR}/platform/android/res/drawable/ic_launcher_foreground_dev.xml"
+                     "${ANDROID_TEMPLATE_FOLDER}/res/drawable/ic_launcher_foreground.xml")
+      message(STATUS "Ikona adaptacyjna DEV po kopii szablonu: ic_launcher_foreground.xml <- ic_launcher_foreground_dev.xml")
+    endif()
+    file(REMOVE ${ANDROID_TEMPLATE_FOLDER}/res/drawable/ic_launcher_foreground_dev.xml)
     configure_file(${CMAKE_SOURCE_DIR}/platform/android/res/drawable/splash.xml.in ${ANDROID_PACKAGE_SOURCE_DIR}/res/drawable/splash.xml @ONLY)
     # [WF-PAKIET-PREFIKS] Java package = APP_PACKAGE_PREFIX.APP_PACKAGE_NAME
     string(REPLACE "." "/" _wf_sciezka_pakietu "${APP_PACKAGE_PREFIX}.${APP_PACKAGE_NAME}")
