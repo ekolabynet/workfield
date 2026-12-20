@@ -39,6 +39,31 @@ Page {
   property QfAttributeFormModel model
 
   property alias currentTab: swipeView.currentIndex
+
+  // WorkFieldGIS 18.12.2026 [WF-HEADER-ATTACH] — galerie załączników w tym formularzu zgłaszają się
+  // same (gallery_relation_editor.qml), bez przeszukiwania drzewa co 1,5 s jak w [WF-FORM-CAMERA].
+  // Przycisk aparatu obok ✓ w nagłówku dodawania naciska aparat pierwszej czynnej galerii.
+  property var wfAttachTargets: []
+  readonly property var wfAttachTarget: {
+    for (let i = 0; i < wfAttachTargets.length; i++) {
+      const t = wfAttachTargets[i];
+      if (t && t.wfCanAttach)
+        return t;
+    }
+    return null;
+  }
+  function wfRegisterAttach(target) {
+    if (wfAttachTargets.indexOf(target) >= 0)
+      return;
+    const list = wfAttachTargets.slice();
+    list.push(target);
+    wfAttachTargets = list;
+  }
+  function wfUnregisterAttach(target) {
+    wfAttachTargets = wfAttachTargets.filter(function (t) {
+      return t !== target;
+    });
+  }
   property alias toolbarVisible: toolbar.visible
   //! if embedded form called by RelationEditor or RelationReferenceWidget
   property bool embedded: false
@@ -1572,7 +1597,7 @@ Page {
         Layout.preferredHeight: parent.height
         // [WF-WINDOW-FRAME] centred: pad the shorter side
         readonly property real leftSide: closeButton.width + (przyciskPodniesienia.visible ? przyciskPodniesienia.width : 0)
-        readonly property real rightSide: (saveButtonRight.visible ? saveButtonRight.width + 8 : 0) + (featureFormMenuButton.visible ? featureFormMenuButton.width : 0)
+        readonly property real rightSide: (saveButtonRight.visible ? saveButtonRight.width + 8 : 0) + (featureFormMenuButton.visible ? featureFormMenuButton.width : 0) + (attachButton.visible ? attachButton.width + 8 : 0)
         Layout.leftMargin: Math.max(0, rightSide - leftSide)
         Layout.rightMargin: Math.max(0, leftSide - rightSide)
         objectName: "titleLabel"
@@ -1587,16 +1612,19 @@ Page {
           if (currentLayer !== null)
             layerName = currentLayer.name;
           if (form.state === 'Add')
-            qsTr('Add feature on %1').arg(layerName);
+            layerName; // [WF-HEADER-ATTACH] sama nazwa warstwy, jedna linia
           else if (form.state === 'Edit')
             qsTr('Edit feature on %1').arg(layerName);
           else
             qsTr('View feature on %1').arg(layerName);
         }
 
-        fontSizeMode: Text.Fit
-        wrapMode: Text.Wrap
-        elide: Label.ElideRight
+        // [WF-HEADER-ATTACH] jedna linia: najpierw mniejsza czcionka, potem skrót w środku nazwy
+        fontSizeMode: Text.HorizontalFit
+        minimumPixelSize: 12
+        wrapMode: Text.NoWrap
+        maximumLineCount: 1
+        elide: Text.ElideMiddle
         horizontalAlignment: Qt.AlignHCenter
         verticalAlignment: Qt.AlignVCenter
 
@@ -1628,6 +1656,26 @@ Page {
               }
             }
           }
+        }
+      }
+
+      // [WF-HEADER-ATTACH] aparat (załącznik) obok ✓ przy dodawaniu obiektu
+      QfToolButton {
+        id: attachButton
+        Layout.alignment: Qt.AlignTop | Qt.AlignRight
+        Layout.leftMargin: 8
+        visible: form.state === 'Add' && form.wfAttachTarget !== null
+        width: QfTheme.toolButtonSize
+        height: QfTheme.toolButtonSize
+        clip: true
+        round: true
+        iconSource: QfTheme.getThemeVectorIcon("ic_camera_photo_black_24dp")
+        iconColor: "white"
+        bgcolor: QfTheme.mainColor
+        onClicked: {
+          Qt.inputMethod.hide();
+          if (form.wfAttachTarget)
+            form.wfAttachTarget.wfStartCapture();
         }
       }
 

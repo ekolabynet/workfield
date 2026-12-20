@@ -1784,7 +1784,7 @@ Column {
     target: overlayFeatureFormDrawer
 
     function onClosed() {
-      overlayFeatureFormDrawer.featureModel.currentLayer = Qt.binding(() => dashBoard.activeLayer);
+      overlayFeatureFormDrawer.featureModel.currentLayer = Qt.binding(() => (mainWindow.wfFormLayerReady || stateMachine.state === "digitize" || overlayFeatureFormDrawer.opened) ? dashBoard.activeLayer : null); // [WF-DEFER-FORM]
     }
   }
 

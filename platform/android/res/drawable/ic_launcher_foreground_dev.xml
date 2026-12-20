@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WorkFieldGIS 19.12.2026 [WF-DEV-APP] — ikona aplikacji DEV: ta sama co
+  ic_launcher_foreground.xml, pięciokąt błękitny zamiast malinowego
+  (wypełnienie 0277BD, wierzchołki i obrys 29B6F6, celownik 03A9F4). Używana tylko przy
+  APP_PACKAGE_NAME=appdev (CMakeLists.txt).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+
+  <!-- plat -->
+  <path android:fillColor="#0277BD" android:strokeColor="#29B6F6"
+      android:strokeWidth="2.13" android:strokeLineJoin="round"
+      android:pathData="M30.71,40.42 L63.70,27.80 L79.23,54.00 L65.64,80.20 L28.77,73.41 Z" />
+
+  <!-- wierzcholki platu -->
+  <path android:fillColor="#29B6F6" android:pathData="M59.82,27.80 a3.88,3.88 0 1,0 7.76,0 a3.88,3.88 0 1,0 -7.76,0" />
+  <path android:fillColor="#29B6F6" android:pathData="M75.35,54.00 a3.88,3.88 0 1,0 7.76,0 a3.88,3.88 0 1,0 -7.76,0" />
+  <path android:fillColor="#29B6F6" android:pathData="M61.76,80.20 a3.88,3.88 0 1,0 7.76,0 a3.88,3.88 0 1,0 -7.76,0" />
+  <path android:fillColor="#29B6F6" android:pathData="M24.89,73.41 a3.88,3.88 0 1,0 7.76,0 a3.88,3.88 0 1,0 -7.76,0" />
+
+  <!-- pole pomiaru -->
+  <path android:fillColor="#FFFFFF" android:pathData="M37.50,54.49 a16.30,16.30 0 1,0 32.60,0 a16.30,16.30 0 1,0 -32.60,0" />
+
+
+  <!-- celownik -->
+  <path android:strokeColor="#03A9F4" android:strokeWidth="2.52"
+      android:strokeLineCap="round"
+      android:pathData="M46.24,54.49 L61.36,54.49 M53.80,46.93 L53.80,62.05" />
+
+  <!-- piaty wierzcholek platu (lewy) -->
+  <path android:fillColor="#29B6F6"
+      android:pathData="M25.86,40.42 a4.85,4.85 0 1,0 9.70,0 a4.85,4.85 0 1,0 -9.70,0" />
+</vector>

@@ -486,6 +486,7 @@ Drawer {
     if (opened) {
       projectSection.refresh();
       stanWyposazenia.odswiez(); // [WF-BAD-LAYERS] was "brak danych" until clicked
+      projectLayersList.touchRevision++; // [WF-TOUCH-TRUTH] re-read the hand state of every layer
     }
     // WorkField: dokowany panel pamięta stan między sesjami (komputer)
     if (!modal) {
@@ -3116,6 +3117,10 @@ Drawer {
     ListView {
       id: projectLayersList
 
+      // [WF-TOUCH-TRUTH] 14.12.2026 (przywrócone 20.12.2026) — bumped after every hand toggle and when
+      // the panel opens, so every row re-reads workfield/selectable from its layer
+      property int touchRevision: 0
+
       Layout.fillWidth: true
       Layout.fillHeight: true
       clip: true
@@ -3300,16 +3305,22 @@ Drawer {
             height: 30
             padding: 0
             bgcolor: "transparent"
-            property bool selectable: isVector ? iface.layerSelectable(model.VectorLayerPointer) : true
+            // [WF-TOUCH-TRUTH] 14.12.2026 (przywrócone 20.12.2026) — always the layer's real state (Piotr 08:07:
+            // the icon showed „off” while the layer reacted), for every layer type
+            // (OSM base = vector tiles had a toggle that changed only the icon)
+            readonly property bool selectable: (projectLayersList.touchRevision, mapLayer ? iface.layerSelectable(mapLayer) : true)
             // [WF-TOUCH-ICON] This toggle is "reacts to touch" (selectable), not visibility —
             // the eye suggested the latter (Piotr, 23.10). Hand with a tapping finger.
             iconSource: t.getThemeVectorIcon(selectable ? "ic_touch_white_24dp" : "ic_touch_off_white_24dp")
             iconColor: isCurrent ? t.mainOverlayColor : t.secondaryTextColor
             opacity: selectable ? 1.0 : 0.35
             onClicked: {
+              if (!mapLayer)
+                return;
               const next = !selectable;
-              iface.setLayerSelectable(model.VectorLayerPointer, next);
-              selectable = next;
+              iface.setLayerSelectable(mapLayer, next);
+              projectLayersList.touchRevision++;
+              console.log("WorkField [WF-TOUCH-TRUTH]: " + model.Name + " selectable = " + iface.layerSelectable(mapLayer));
               displayToast(next ? qsTr("%1: reaguje na dotknięcie").arg(model.Name) : qsTr("%1: nie reaguje na dotknięcie").arg(model.Name));
             }
           }

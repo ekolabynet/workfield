@@ -1787,10 +1787,26 @@ ApplicationWindow {
     target: iface
     function onLoadProjectTriggered(path, name) {
       mainWindow.wfStateCache = null; // [WF-STATE-ONCE]
+      mainWindow.wfFormLayerReady = false; // [WF-DEFER-FORM]
+      wfFormLayerTimer.stop();
       stallGuard.mark("project load start");
     }
     function onLoadProjectEnded(path, name) {
       stallGuard.mark("project load end");
+      wfFormLayerTimer.restart(); // [WF-DEFER-FORM]
+    }
+  }
+  // WorkFieldGIS 20.12.2026 [WF-DEFER-FORM] — formularz dodawania (overlayFeatureFormDrawer) był budowany
+  // dla warstwy aktywnej zaraz po otwarciu projektu, choć nikt go jeszcze nie otworzył: ok. 0,85 s wątku
+  // głównego w przestoju po otwarciu (profil 19.12, QfAttributeFormModelBase::buildForm). Teraz warstwa
+  // trafia do formularza 4 s po otwarciu, a od razu, gdy zaczyna się rysowanie obiektu albo formularz się otwiera.
+  property bool wfFormLayerReady: true
+  Timer {
+    id: wfFormLayerTimer
+    interval: 4000
+    onTriggered: {
+      mainWindow.wfFormLayerReady = true;
+      console.log("WorkField [WF-DEFER-FORM]: formularz dodawania dostaje warstwę");
     }
   }
   Connections {
@@ -8103,7 +8119,7 @@ ApplicationWindow {
     objectName: "overlayFeatureFormDrawer"
     digitizingToolbar: digitizingToolbar
     codeReader: codeReader
-    featureModel.currentLayer: dashBoard.activeLayer
+    featureModel.currentLayer: (mainWindow.wfFormLayerReady || stateMachine.state === "digitize" || overlayFeatureFormDrawer.opened) ? dashBoard.activeLayer : null // [WF-DEFER-FORM]
 
     onRequestJumpToPoint: function (center, scale, handleMargins) {
       mapCanvasMap.jumpTo(center, scale, -1, handleMargins);

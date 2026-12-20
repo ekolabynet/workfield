@@ -198,11 +198,17 @@ if (ANDROID)
   # cokolwiek lezy w `platform/android/res/` poza ta lista nie trafia do APK.
   # Warstwy ikony adaptacyjnej trzeba skopiowac jawnie — inaczej manifest
   # wskazuje `@mipmap/ic_launcher`, ktorego w paczce nie ma.
+  # WorkFieldGIS 19.12.2026 [WF-DEV-APP] — aplikacja DEV (APP_PACKAGE_NAME=appdev) bierze
+  # warstwę <nazwa>_dev.xml, jeśli jest (błękitny pięciokąt), pod zwykłą nazwą warstwy.
+  file(MAKE_DIRECTORY "${DST_DRAWABLE_DIR}")
   foreach(WARSTWA ic_launcher_background ic_launcher_foreground)
-    if(EXISTS "${CMAKE_SOURCE_DIR}/platform/android/res/drawable/${WARSTWA}.xml")
-      file(COPY "${CMAKE_SOURCE_DIR}/platform/android/res/drawable/${WARSTWA}.xml"
-           DESTINATION "${DST_DRAWABLE_DIR}")
-      message(STATUS "Ikona adaptacyjna: ${WARSTWA}.xml")
+    set(_wf_zrodlo "${CMAKE_SOURCE_DIR}/platform/android/res/drawable/${WARSTWA}.xml")
+    if(APP_PACKAGE_NAME STREQUAL "appdev" AND EXISTS "${CMAKE_SOURCE_DIR}/platform/android/res/drawable/${WARSTWA}_dev.xml")
+      set(_wf_zrodlo "${CMAKE_SOURCE_DIR}/platform/android/res/drawable/${WARSTWA}_dev.xml")
+    endif()
+    if(EXISTS "${_wf_zrodlo}")
+      file(COPY_FILE "${_wf_zrodlo}" "${DST_DRAWABLE_DIR}/${WARSTWA}.xml")
+      message(STATUS "Ikona adaptacyjna: ${WARSTWA}.xml <- ${_wf_zrodlo}")
     endif()
   endforeach()
 

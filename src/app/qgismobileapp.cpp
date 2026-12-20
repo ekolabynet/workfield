@@ -105,6 +105,7 @@
 #include <QFontDatabase>
 #include <QPalette>
 #include <QPermissions>
+#include <QQmlAbstractUrlInterceptor>
 #include <QQmlFileSelector>
 #include <QResource>
 #include <QScreen>
@@ -334,6 +335,17 @@ QgisMobileapp::QgisMobileapp( QgsApplication *app, QObject *parent )
 
   const qint64 beforeQmlMs = startupTimer.elapsed(); // [WF-PERF-START]
   loadFromModule( "org.qfield.app", "QgisMobileapp" );
+  // WorkFieldGIS 20.12.2026 [WF-NO-FILESELECTOR] — QQmlApplicationEngine zakłada przy pierwszym load()
+  // przechwytywacz adresów QQmlFileSelector, który dla KAŻDEGO adresu (każda ikona) szuka na dysku
+  // wariantów „+selektor”. Aplikacja ich nie ma (brak katalogów „+…” w repozytorium), a profil 19.12
+  // pokazał ok. 0,6 s wątku głównego przy otwieraniu projektu (QQuickIconImage::load → QFileSelector::select).
+  // Zdejmujemy go po wczytaniu okna głównego (wcześniej jeszcze nie istnieje).
+  {
+    const QList<QQmlAbstractUrlInterceptor *> wfInterceptors = urlInterceptors();
+    for ( QQmlAbstractUrlInterceptor *wfInterceptor : wfInterceptors )
+      removeUrlInterceptor( wfInterceptor );
+    qInfo().noquote() << QStringLiteral( "WorkField [WF-NO-FILESELECTOR]: zdjęte przechwytywacze adresów: %1" ).arg( wfInterceptors.size() );
+  }
   {
     const qint64 qmlMs = startupTimer.elapsed() - beforeQmlMs;
     const qint64 processAgeNow = wfProcessAgeMs();

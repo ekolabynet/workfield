@@ -81,6 +81,13 @@ if(ANDROID AND ANDROIDDEPLOYQT_EXECUTABLE)
     message(STATUS "   + Android                              YES ")
     set(CPACK_GENERATOR "External;${CPACK_GENERATOR}")
     set(AT "@")
+    # WorkFieldGIS 19.12.2026 [WF-DEV-APP] — aplikacja DEV „profileable”: Perfetto i simpleperf
+    # działają na zwykłym telefonie bez roota. Wydana aplikacja (pakiet app) bez tego znacznika.
+    if(APP_PACKAGE_NAME STREQUAL "appdev")
+      set(WF_PROFILEABLE_TAG "<profileable android:shell=\"true\" tools:targetApi=\"29\" />")
+    else()
+      set(WF_PROFILEABLE_TAG "")
+    endif()
     set(WITH_ALL_FILES_ACCESS OFF CACHE STRING "[ANDROID] Enable All Files Access to be able to work with data anywhere on your device. If this is enabled, publishing via Google Play requires a permissions declaration and a review approval by Google.")
     if(WITH_ALL_FILES_ACCESS)
       set(QFIELD_EXTRA_PERMISSIONS "<uses-permission android:name=\"android.permission.MANAGE_EXTERNAL_STORAGE\" />

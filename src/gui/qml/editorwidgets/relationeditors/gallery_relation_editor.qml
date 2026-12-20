@@ -76,7 +76,49 @@ QfRelationEditorBase {
       stopAllMedia();
     }
   }
+  // WorkFieldGIS 18.12.2026 [WF-HEADER-ATTACH] — zgłoszenie do najbliższego formularza
+  // (QfFeatureForm.wfAttachTargets), żeby przycisk aparatu obok ✓ wiedział, którą galerię nacisnąć.
+  property var wfAttachForm: null
+  readonly property bool wfCanAttach: isEnabled // isEnabled pochodzi z ładowarki pola, formularz go nie widzi
+  function wfTryRegister() {
+    if (wfAttachForm)
+      return;
+    let p = relationEditor.parent;
+    while (p && p.wfAttachTargets === undefined)
+      p = p.parent;
+    if (p) {
+      wfAttachForm = p;
+      p.wfRegisterAttach(relationEditor);
+    }
+  }
+  function wfStartCapture() {
+    // [WF-TIME] 15.12.2026 — zapis obiektu nadrzędnego przed uruchomieniem aparatu
+    const wfp = (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) ? mainWindow : null;
+    if (wfp)
+      wfp.wfLap("");
+    const parentReady = prepareParent();
+    if (wfp)
+      wfp.wfLap("capture parent save");
+    if (!parentReady)
+      return;
+    switch (referencingFeatureListModel.attachmentDocumentViewer) {
+    case QfEditorWidgetExternalResource.DocumentVideo:
+      captureVideo();
+      break;
+    case QfEditorWidgetExternalResource.DocumentAudio:
+      captureAudio();
+      break;
+    default:
+      capturePhoto();
+      break;
+    }
+  }
+  Component.onCompleted: wfTryRegister()
+  onParentChanged: wfTryRegister()
+
   Component.onDestruction: {
+    if (wfAttachForm)
+      wfAttachForm.wfUnregisterAttach(relationEditor);
     stopAllMedia();
     relationCameraLoader.active = false;
     relationAudioRecorderLoader.active = false;
@@ -408,30 +450,8 @@ QfRelationEditorBase {
       }
       iconColor: QfTheme.mainTextColor
       bgcolor: 'transparent'
-      onClicked: {
-        // [WF-TIME] 15.12.2026 — zapis obiektu nadrzędnego przed uruchomieniem aparatu
-        const wfp = (typeof mainWindow !== "undefined" && mainWindow && mainWindow.wfLap) ? mainWindow : null;
-        if (wfp)
-          wfp.wfLap("");
-        const parentReady = prepareParent();
-        if (wfp)
-          wfp.wfLap("capture parent save");
-        if (!parentReady) {
-          return;
-        }
-
-        switch (referencingFeatureListModel.attachmentDocumentViewer) {
-        case QfEditorWidgetExternalResource.DocumentVideo:
-          captureVideo();
-          break;
-        case QfEditorWidgetExternalResource.DocumentAudio:
-          captureAudio();
-          break;
-        default:
-          capturePhoto();
-          break;
-        }
-      }
+      // [WF-HEADER-ATTACH] ta sama funkcja co przycisk aparatu w nagłówku formularza
+      onClicked: relationEditor.wfStartCapture()
     }
   ]
 

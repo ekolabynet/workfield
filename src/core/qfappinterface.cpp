@@ -1951,7 +1951,10 @@ bool QfAppInterface::layerSelectable( QgsMapLayer *layer ) const
 {
   if ( !layer )
     return false;
-  return layer->customProperty( QStringLiteral( "workfield/selectable" ), true ).toBool();
+  // [WF-BASEMAP-NOTOUCH] 14.12.2026 (przywrócone 20.12.2026) — basemaps (raster, vector tiles) default to
+  // not selectable; must match the default in QfIdentifyTool::identify()
+  const bool defaultSelectable = layer->type() == Qgis::LayerType::Vector;
+  return layer->customProperty( QStringLiteral( "workfield/selectable" ), defaultSelectable ).toBool();
 }
 
 void QfAppInterface::setLayerSelectable( QgsMapLayer *layer, bool selectable )
