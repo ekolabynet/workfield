@@ -261,9 +261,9 @@
   {
     "uuid": "workfield-braki",
     "name": "WorkField Braki",
-    "description": "Kontrola kompletnosci drzew w terenie: czerwony trojkat przy drzewie z brakiem, lista brakow, przycisk Popraw (formularz aplikacji, przewiniety do pierwszego pola z brakiem), okno edycji regul z grupami, nazwami po ludzku i bankiem regul, Popraw wszystkie (poprawki mechaniczne z podgladem i kopia warstwy) (reguly modulu + lokalne zmiany projektu w braki_reguly.json). Wlaczona pokazuje styl WFG_braki_korony_v1 albo WFG_braki_plaski_v1, wylaczona przywraca poprzedni; nic nie wpisuje do danych drzew (v0.12)",
-    "version": "0.12",
-    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-braki-v0.12.zip",
+    "description": "Kontrola kompletnosci drzew w terenie: czerwony trojkat przy drzewie z brakiem, lista brakow, przycisk Popraw (formularz aplikacji, przewiniety do pierwszego pola z brakiem), okno edycji regul z grupami, nazwami po ludzku i bankiem regul, Popraw wszystkie (poprawki mechaniczne z podgladem i kopia warstwy) (reguly modulu + lokalne zmiany projektu w braki_reguly.json). Wlaczona pokazuje styl WFG_braki_korony_v1 albo WFG_braki_plaski_v1, wylaczona przywraca poprzedni; nic nie wpisuje do danych drzew (v0.13)",
+    "version": "0.13",
+    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-braki-v0.13.zip",
     "icon": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/icon_braki.svg",
     "homepage": "https://github.com/ekolabynet/workfield",
     "author": "ekolabynet"
