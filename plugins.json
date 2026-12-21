@@ -261,9 +261,9 @@
   {
     "uuid": "workfield-braki",
     "name": "WorkField Braki",
-    "description": "Kontrola kompletnosci drzew w terenie (OPZ, standard 688/2025, ustalenia z wykonawca): czerwony trojkat przy drzewie z brakiem (styl WFG_korony_szybki_v6 w paczce, wczytywany z listy), lista brakow po stuknieciu; nic nie wpisuje do danych (v0.3)",
-    "version": "0.3",
-    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-braki-v0.3.zip",
+    "description": "Kontrola kompletnosci drzew w terenie (OPZ, standard 688/2025, ustalenia z wykonawca): czerwony trojkat przy drzewie z brakiem, lista brakow po stuknieciu. Wlaczona pokazuje styl WFG_braki_korony_v1 albo WFG_braki_plaski_v1 (wybor w liscie), wylaczona przywraca poprzedni (kopia w styles/ jako \"domyslny\"); nic nie wpisuje do danych (v0.5)",
+    "version": "0.5",
+    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-braki-v0.5.zip",
     "icon": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/icon_braki.svg",
     "homepage": "https://github.com/ekolabynet/workfield",
     "author": "ekolabynet"
