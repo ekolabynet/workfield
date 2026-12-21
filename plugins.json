@@ -267,5 +267,15 @@
     "icon": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/icon_braki.svg",
     "homepage": "https://github.com/ekolabynet/workfield",
     "author": "ekolabynet"
+  },
+  {
+    "uuid": "workfield-przeladuj",
+    "name": "WorkField Przeładuj wtyczki",
+    "description": "Przeladowanie wtyczek bez zamykania aplikacji: z plikow na telefonie albo z repozytorium (pobranie wersji z listy i ponowne wlaczenie); przytrzymanie przycisku powtarza ostatnia czynnosc (v0.1)",
+    "version": "0.1",
+    "download": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/workfield-przeladuj-v0.1.zip",
+    "icon": "https://raw.githubusercontent.com/ekolabynet/workfield/plugins/icon_przeladuj.svg",
+    "homepage": "https://github.com/ekolabynet/workfield",
+    "author": "ekolabynet"
   }
 ]
