@@ -8417,7 +8417,8 @@ ApplicationWindow {
           const basemap = mainWindow.ensureOsmBasemap("load", true);
           // [WF-OSM-MOVE] 24.11.2026 — po przeniesieniu też zapisujemy:
           // inaczej przenosiny (i ryzyko) powtarzały się przy każdym otwarciu.
-          const basemapChanged = basemap.dodano || basemap.przeniesiono;
+          // [WF-OSM-OFFLINE] 29.12.2026 — zmiana źródła (plik kafli / sieć) też jest zapisywana
+          const basemapChanged = basemap.dodano || basemap.przeniesiono || basemap.sourceChanged === true;
           if (basemapChanged && !wasDirty) {
             const saved = ProjectUtils.saveProject(qgisProject);
             console.log("WorkField [WF-OSM-VECTOR]: load — projekt zapisany z podkładem: " + saved);

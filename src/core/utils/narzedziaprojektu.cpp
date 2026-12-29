@@ -38,6 +38,7 @@
 #include <qgsvectortilelabeling.h>      // [WF-OSM-VECTOR]
 #include <qgsvectortilelayer.h>         // [WF-OSM-VECTOR]
 #include <qgsvectortilerenderer.h>      // [WF-OSM-VECTOR]
+#include <qgsmbtiles.h>                 // [WF-OSM-OFFLINE]
 #include <memory>                       // [WF-CRS-DETECT]
 #include <qgsrasterlayer.h>             // [WF-CRS-DETECT]
 #include <qgsvectorfilewriter.h>        // [WF-CRS-DETECT]
@@ -1726,6 +1727,54 @@ namespace
     age.start();
     return cached;
   }
+
+  //! WorkFieldGIS 29.12.2026 [WF-OSM-OFFLINE] — kafle wektorowe OSM zapisane w katalogu
+  //! projektu (wtyczka Urban, zakładka „Kafle OSM”: KAFLE_<źródło>_<data>_<obszar>.mbtiles),
+  //! także w podkatalogu „kafle”. Tylko format pbf (kafle wektorowe). Przy kilku plikach
+  //! wygrywa ostatni po nazwie — nazwa niesie datę pobrania. Pomiar 29.12: OSM z sieci
+  //! w nowym miejscu ok. 2,5 raza wolniejszy niż z pamięci podręcznej, rano 13 s na widok.
+  QString osmLocalMbtiles( const QString &projectDir )
+  {
+    if ( projectDir.isEmpty() )
+      return QString();
+    QStringList candidates;
+    const QStringList folders = { projectDir, projectDir + QStringLiteral( "/kafle" ) };
+    for ( const QString &folder : folders )
+    {
+      const QDir dir( folder );
+      const QStringList names = dir.entryList( QStringList() << QStringLiteral( "KAFLE_*.mbtiles" ), QDir::Files, QDir::Name );
+      for ( const QString &name : names )
+        candidates << dir.filePath( name );
+    }
+    std::sort( candidates.begin(), candidates.end(), []( const QString &a, const QString &b ) { return QFileInfo( a ).fileName() > QFileInfo( b ).fileName(); } );
+    for ( const QString &path : std::as_const( candidates ) )
+    {
+      QgsMbTiles mbtiles( path );
+      if ( !mbtiles.open() )
+      {
+        QgsMessageLog::logMessage( QStringLiteral( "[WF-OSM-OFFLINE] pomijam %1: plik się nie otwiera" ).arg( path ), QStringLiteral( "WorkField" ), Qgis::MessageLevel::Warning );
+        continue;
+      }
+      const QString format = mbtiles.metadataValue( QStringLiteral( "format" ) );
+      if ( format == QLatin1String( "pbf" ) )
+        return path;
+      QgsMessageLog::logMessage( QStringLiteral( "[WF-OSM-OFFLINE] pomijam %1: to nie są kafle wektorowe (format: %2)" ).arg( path, format ), QStringLiteral( "WorkField" ), Qgis::MessageLevel::Warning );
+    }
+    return QString();
+  }
+
+  //! [WF-OSM-OFFLINE] opis pliku kafli do logu: rozmiar, poziomy, zasięg
+  QString osmMbtilesInfo( const QString &path )
+  {
+    QgsMbTiles mbtiles( path );
+    const bool opened = mbtiles.open();
+    return QStringLiteral( "%1, %2 MB, poziomy %3-%4, zasieg %5" )
+      .arg( QFileInfo( path ).fileName() )
+      .arg( QFileInfo( path ).size() / ( 1024.0 * 1024.0 ), 0, 'f', 1 )
+      .arg( opened ? mbtiles.metadataValue( QStringLiteral( "minzoom" ) ) : QStringLiteral( "?" ) )
+      .arg( opened ? mbtiles.metadataValue( QStringLiteral( "maxzoom" ) ) : QStringLiteral( "?" ) )
+      .arg( opened ? mbtiles.metadataValue( QStringLiteral( "bounds" ) ) : QStringLiteral( "?" ) );
+  }
 } // namespace
 
 // [WF-ESRI-HIDDEN] WorkFieldGIS 24.11.2026
@@ -1768,11 +1817,16 @@ QVariantMap NarzedziaProjektu::ensureOsmVectorBasemap( QgsProject *project )
       layer = qobject_cast<QgsVectorTileLayer *>( it.value() );
   }
 
+  // WorkFieldGIS 29.12.2026 [WF-OSM-OFFLINE] — plik kafli w katalogu projektu ma
+  // pierwszeństwo przed siecią; nowy podkład powstaje z pliku także bez sieci.
+  const QString osmLocalPath = osmLocalMbtiles( QFileInfo( project->fileName() ).absolutePath() );
+  result.insert( QStringLiteral( "sourceChanged" ), false );
+
   if ( !layer )
   {
     QString error;
-    const QString tileTemplate = osmTileTemplate( &error );
-    if ( tileTemplate.isEmpty() )
+    const QString tileTemplate = osmLocalPath.isEmpty() ? osmTileTemplate( &error ) : QString();
+    if ( osmLocalPath.isEmpty() && tileTemplate.isEmpty() )
     {
       const QString text = tr( "Podkład OpenStreetMap (wektorowy) nie został dodany — brak sieci (%1). "
                                "Zostanie dodany przy następnym zapisie z dostępem do sieci." )
@@ -1782,14 +1836,23 @@ QVariantMap NarzedziaProjektu::ensureOsmVectorBasemap( QgsProject *project )
       return result;
     }
     QgsDataSourceUri uri;
-    uri.setParam( QStringLiteral( "type" ), QStringLiteral( "xyz" ) );
-    uri.setParam( QStringLiteral( "url" ), tileTemplate );
-    uri.setParam( QStringLiteral( "zmin" ), QStringLiteral( "0" ) );
-    uri.setParam( QStringLiteral( "zmax" ), QStringLiteral( "14" ) );
+    if ( !osmLocalPath.isEmpty() )
+    {
+      // [WF-OSM-OFFLINE]
+      uri.setParam( QStringLiteral( "type" ), QStringLiteral( "mbtiles" ) );
+      uri.setParam( QStringLiteral( "url" ), osmLocalPath );
+    }
+    else
+    {
+      uri.setParam( QStringLiteral( "type" ), QStringLiteral( "xyz" ) );
+      uri.setParam( QStringLiteral( "url" ), tileTemplate );
+      uri.setParam( QStringLiteral( "zmin" ), QStringLiteral( "0" ) );
+      uri.setParam( QStringLiteral( "zmax" ), QStringLiteral( "14" ) );
+    }
     auto newLayer = std::make_unique<QgsVectorTileLayer>( QString::fromUtf8( uri.encodedUri() ), tr( "OpenStreetMap — wektorowa" ) );
     if ( !newLayer->isValid() )
     {
-      result.insert( QStringLiteral( "opis" ), tr( "Podkład OpenStreetMap (wektorowy) nie powstał: nieprawidłowe źródło %1." ).arg( tileTemplate ) );
+      result.insert( QStringLiteral( "opis" ), tr( "Podkład OpenStreetMap (wektorowy) nie powstał: nieprawidłowe źródło %1." ).arg( osmLocalPath.isEmpty() ? tileTemplate : osmLocalPath ) );
       return result;
     }
     QgsMapBoxGlStyleConversionContext context;
@@ -1815,6 +1878,54 @@ QVariantMap NarzedziaProjektu::ensureOsmVectorBasemap( QgsProject *project )
     project->addMapLayer( newLayer.release(), false );
     root->addLayer( layer );
     result.insert( QStringLiteral( "dodano" ), true );
+  }
+
+  // WorkFieldGIS 29.12.2026 [WF-OSM-OFFLINE] — istniejący podkład: gdy w katalogu projektu
+  // jest plik kafli, warstwa przechodzi na niego (ten sam styl, ta sama warstwa w legendzie);
+  // gdy pliku już nie ma, wraca do kafli z sieci (jeśli jest sieć).
+  {
+    const bool isLocal = layer->providerType() == QLatin1String( "mbtilesvectortiles" );
+    QgsDataSourceUri currentUri;
+    currentUri.setEncodedUri( layer->source() );
+    const QString currentPath = currentUri.param( QStringLiteral( "url" ) );
+    if ( !osmLocalPath.isEmpty() && ( !isLocal || QFileInfo( currentPath ).canonicalFilePath() != QFileInfo( osmLocalPath ).canonicalFilePath() ) )
+    {
+      QgsDataSourceUri localUri;
+      localUri.setParam( QStringLiteral( "type" ), QStringLiteral( "mbtiles" ) );
+      localUri.setParam( QStringLiteral( "url" ), osmLocalPath );
+      layer->setDataSource( QString::fromUtf8( localUri.encodedUri() ), layer->name(), QStringLiteral( "mbtilesvectortiles" ) );
+      result.insert( QStringLiteral( "sourceChanged" ), true );
+      const QString line = QStringLiteral( "[WF-OSM-OFFLINE] podkład z pliku: %1; warstwa poprawna: %2" ).arg( osmMbtilesInfo( osmLocalPath ), layer->isValid() ? QStringLiteral( "tak" ) : QStringLiteral( "NIE" ) );
+      QgsMessageLog::logMessage( line, QStringLiteral( "WorkField" ), Qgis::MessageLevel::Info );
+      qInfo().noquote() << "WorkField" << line;
+    }
+    else if ( osmLocalPath.isEmpty() && isLocal && !QFileInfo::exists( currentPath ) )
+    {
+      QString error;
+      const QString tileTemplate = osmTileTemplate( &error );
+      if ( !tileTemplate.isEmpty() )
+      {
+        QgsDataSourceUri onlineUri;
+        onlineUri.setParam( QStringLiteral( "type" ), QStringLiteral( "xyz" ) );
+        onlineUri.setParam( QStringLiteral( "url" ), tileTemplate );
+        onlineUri.setParam( QStringLiteral( "zmin" ), QStringLiteral( "0" ) );
+        onlineUri.setParam( QStringLiteral( "zmax" ), QStringLiteral( "14" ) );
+        layer->setDataSource( QString::fromUtf8( onlineUri.encodedUri() ), layer->name(), QStringLiteral( "xyzvectortiles" ) );
+        result.insert( QStringLiteral( "sourceChanged" ), true );
+        const QString line = QStringLiteral( "[WF-OSM-OFFLINE] pliku %1 już nie ma — podkład z sieci" ).arg( currentPath );
+        QgsMessageLog::logMessage( line, QStringLiteral( "WorkField" ), Qgis::MessageLevel::Info );
+        qInfo().noquote() << "WorkField" << line;
+      }
+      else
+      {
+        QgsMessageLog::logMessage( QStringLiteral( "[WF-OSM-OFFLINE] pliku %1 już nie ma, a sieci brak (%2) — podkład zostaje bez zmian" ).arg( currentPath, error ),
+                                   QStringLiteral( "WorkField" ), Qgis::MessageLevel::Warning );
+      }
+    }
+    else if ( isLocal )
+    {
+      qInfo().noquote() << "WorkField [WF-OSM-OFFLINE] podkład z pliku:" << osmMbtilesInfo( currentPath );
+    }
   }
 
   // Zawsze na samym dole legendy (ostatni węzeł korzenia, także spoza grup).
