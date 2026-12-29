@@ -18,7 +18,9 @@
 
 #include "qgsquickmapsettings.h"
 
+#include <QElapsedTimer>
 #include <QFutureSynchronizer>
+#include <QSet>
 #include <QQuickItem>
 #include <QTimer>
 #include <qgsmapsettings.h>
@@ -342,6 +344,17 @@ class QgsQuickMapCanvasMap : public QQuickItem
     bool mForceDeferredLayersRepaint = false;
 
     QHash<QString, int> mLastLayerRenderTime;
+
+    // WorkFieldGIS 29.12.2026 [WF-PREVIEW-KEEP] [WF-PREVIEW-LABELS] [WF-PREVIEW-LOG]
+    QElapsedTimer mJobTimer;
+    int mWfKeepPreviewMs = 4000;
+    bool mWfPreviewLabels = true;
+    int mWfPreviewCount = 0;
+    bool mWfKeepLogged = false;
+    // WorkFieldGIS 29.12.2026 [WF-PREVIEW-KEEP2] [WF-PREVIEW-ORDER]
+    QSet<int> mWfReadyQuadrants;
+    QgsPointXY mWfPrevCenter;
+    bool mWfPrevValid = false;
 
     bool mPreviewJobsEnabled = false;
     QList<int> mPreviewJobsQuadrants = { 0, 1, 2, 3, 5, 6, 7, 8 };

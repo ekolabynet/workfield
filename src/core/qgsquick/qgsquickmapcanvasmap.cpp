@@ -18,7 +18,13 @@
 
 #include <QQuickWindow>
 #include <QSGSimpleTextureNode>
+#include <QDateTime>
+#include <QFile>
+#include <QFileInfo>
+#include <QLoggingCategory>
 #include <QScreen>
+#include <QSettings>
+#include <QRegularExpression>
 #include <qgis.h>
 #include <qgsannotationlayer.h>
 #include <qgsexpressioncontextutils.h>
@@ -34,6 +40,100 @@
 #include <qgsproject.h>
 #include <qgssymbollayerutils.h>
 #include <qgsvectorlayer.h>
+
+#include <algorithm>
+#include <cmath>
+
+// WorkFieldGIS 29.12.2026 [WF-PREVIEW-LOG] — czasy rysowania mapy i podglądu
+// otoczenia. Wyciszenie: QT_LOGGING_RULES="workfield.preview=false".
+Q_LOGGING_CATEGORY( wfPreviewLog, "workfield.preview" )
+
+// WorkFieldGIS 29.12.2026 [WF-RENDER-TEST] — pomiar: ile czasu i pamięci kosztuje narysowanie
+// obszaru N razy szerszego i wyższego od ekranu (N×N ekranów), z tymi samymi warstwami,
+// skalą i rozdzielczością co widok. Wyzwalacz: plik wf_render_test.txt w katalogu projektu
+// (np. „2,3,4,6,8”); po uruchomieniu zmienia nazwę na wf_render_test_done_<czas>.txt.
+// Kolejne rysowania idą po sobie, w tle; wynik tylko w logu „workfield.preview”.
+namespace
+{
+  long wfProcStatusKb( const char *key )
+  {
+    QFile f( QStringLiteral( "/proc/self/status" ) );
+    if ( !f.open( QIODevice::ReadOnly ) )
+      return -1;
+    const QList<QByteArray> lines = f.readAll().split( '\n' );
+    for ( const QByteArray &line : lines )
+    {
+      if ( line.startsWith( key ) )
+        return line.mid( static_cast<int>( qstrlen( key ) ) ).trimmed().split( ' ' ).value( 0 ).toLong();
+    }
+    return -1;
+  }
+
+  void wfRunRenderTest( const QgsMapSettings &base, QList<double> factors )
+  {
+    if ( factors.isEmpty() )
+    {
+      qCInfo( wfPreviewLog ).noquote() << QStringLiteral( "[WF-RENDER-TEST] koniec; RSS %1 MB, szczyt procesu %2 MB" )
+                                            .arg( wfProcStatusKb( "VmRSS:" ) / 1024 )
+                                            .arg( wfProcStatusKb( "VmHWM:" ) / 1024 );
+      return;
+    }
+    const double factor = factors.takeFirst();
+    QgsMapSettings settings = base;
+    const QSize baseSize = base.outputSize();
+    settings.setOutputSize( QSize( qRound( baseSize.width() * factor ), qRound( baseSize.height() * factor ) ) );
+    QgsRectangle extent = base.extent();
+    extent.scale( factor );
+    settings.setExtent( extent );
+    const QSize devSize = settings.deviceOutputSize();
+    const qint64 imageBytes = static_cast<qint64>( devSize.width() ) * devSize.height() * 4;
+    if ( devSize.width() > 20000 || devSize.height() > 20000 || imageBytes > 600LL * 1024 * 1024 )
+    {
+      qCInfo( wfPreviewLog ).noquote() << QStringLiteral( "[WF-RENDER-TEST] x%1 pominiete: obraz %2 x %3 px = %4 MB (limit testu 600 MB)" )
+                                            .arg( factor )
+                                            .arg( devSize.width() )
+                                            .arg( devSize.height() )
+                                            .arg( imageBytes / ( 1024 * 1024 ) );
+      wfRunRenderTest( base, factors );
+      return;
+    }
+    const long rssBefore = wfProcStatusKb( "VmRSS:" );
+    const long hwmBefore = wfProcStatusKb( "VmHWM:" );
+    QgsMapRendererParallelJob *job = new QgsMapRendererParallelJob( settings );
+    const qint64 startMs = QDateTime::currentMSecsSinceEpoch();
+    QObject::connect( job, &QgsMapRendererJob::finished, job, [job, base, factors, factor, devSize, imageBytes, rssBefore, hwmBefore, startMs]() {
+      QImage image = job->renderedImage();
+      const long rssAfter = wfProcStatusKb( "VmRSS:" );
+      const long hwmAfter = wfProcStatusKb( "VmHWM:" );
+      QgsProject *project = QgsProject::instance();
+      const QList<QgsMapLayer *> projectLayers = project->mapLayers().values();
+      const QHash<QgsMapLayer *, int> times = job->perLayerRenderingTime();
+      QStringList parts;
+      for ( auto it = times.constBegin(); it != times.constEnd(); ++it )
+      {
+        if ( it.key() && projectLayers.contains( it.key() ) )
+          parts << QStringLiteral( "%1=%2ms" ).arg( it.key()->name() ).arg( it.value() );
+      }
+      qCInfo( wfPreviewLog ).noquote() << QStringLiteral( "[WF-RENDER-TEST] x%1 (%2 ekranow): %3 x %4 px, obraz %5 MB, czas %6 ms, RSS %7 -> %8 MB, szczyt %9 -> %10 MB, obraz pusty: %11; warstwy: %12" )
+                                            .arg( factor )
+                                            .arg( factor * factor )
+                                            .arg( devSize.width() )
+                                            .arg( devSize.height() )
+                                            .arg( imageBytes / ( 1024 * 1024 ) )
+                                            .arg( QDateTime::currentMSecsSinceEpoch() - startMs )
+                                            .arg( rssBefore / 1024 )
+                                            .arg( rssAfter / 1024 )
+                                            .arg( hwmBefore / 1024 )
+                                            .arg( hwmAfter / 1024 )
+                                            .arg( image.isNull() ? QStringLiteral( "TAK" ) : QStringLiteral( "nie" ) )
+                                            .arg( parts.join( QStringLiteral( ", " ) ) );
+      image = QImage();
+      job->deleteLater();
+      QTimer::singleShot( 500, [base, factors]() { wfRunRenderTest( base, factors ); } );
+    } );
+    job->start();
+  }
+} // namespace
 
 
 QgsQuickMapCanvasMap::QgsQuickMapCanvasMap( QQuickItem *parent )
@@ -59,6 +159,11 @@ QgsQuickMapCanvasMap::QgsQuickMapCanvasMap( QQuickItem *parent )
   mRefreshTimer.setSingleShot( true );
   setTransformOrigin( QQuickItem::Center );
   setFlags( QQuickItem::ItemHasContents );
+
+  // WorkFieldGIS 29.12.2026 [WF-PREVIEW-KEEP] [WF-PREVIEW-LABELS]
+  const QSettings wfSettings;
+  mWfKeepPreviewMs = wfSettings.value( QStringLiteral( "WorkField/previewKeepMs" ), 4000 ).toInt();
+  mWfPreviewLabels = wfSettings.value( QStringLiteral( "WorkField/previewLabels" ), true ).toBool();
 }
 
 QgsQuickMapCanvasMap::~QgsQuickMapCanvasMap()
@@ -194,6 +299,13 @@ void QgsQuickMapCanvasMap::refreshMap()
   mJob->setLayerRenderingTimeHints( mLastLayerRenderTime );
 
   mJob->start();
+  // WorkFieldGIS 29.12.2026 [WF-PREVIEW-KEEP] [WF-PREVIEW-LOG]
+  mJobTimer.start();
+  mWfKeepLogged = false;
+  // [WF-PREVIEW-ORDER] skąd przesuwamy: środek obrazu widocznego przed tym rysowaniem
+  mWfPrevValid = !mImage.isNull() && mImageMapSettings.hasValidSettings();
+  if ( mWfPrevValid )
+    mWfPrevCenter = mImageMapSettings.visibleExtent().center();
 
   if ( !mSilentRefresh )
   {
@@ -205,6 +317,119 @@ void QgsQuickMapCanvasMap::renderJobUpdated()
 {
   if ( !mJob )
     return;
+
+  // WorkFieldGIS 29.12.2026 [WF-PREVIEW-KEEP] — częściowy obraz nowego widoku
+  // ma tylko warstwy już narysowane (bez wolnych warstw i bez etykiet). Gdy stary
+  // obraz razem z gotowym podglądem otoczenia pokrywa nowy widok, zostawiamy go
+  // na ekranie do końca rysowania (najwyżej mWfKeepPreviewMs), zamiast zrzucać
+  // podgląd po 250 ms. Zgłoszenie Piotra 29.12: korony, etykiety, BDOT500 i OSM
+  // pojawiały się ok. 1,5 s po każdym przesunięciu, także w miejscach już widzianych.
+  if ( mPreviewJobsEnabled && mWfKeepPreviewMs > 0 && mJobTimer.isValid() && mJobTimer.elapsed() < mWfKeepPreviewMs )
+  {
+    // WorkFieldGIS 29.12.2026 [WF-PREVIEW-KEEP3] — pola liczone w układzie ekranu, tak jak
+    // układa je startPreviewJob, więc także dla obróconej mapy (v2 wyłączała się przy
+    // każdym obrocie). Pasek węższy niż 3 % ekranu przy krawędzi nie wymaga pola —
+    // przesunięcie palcem zawsze trochę zbacza w bok. Decyzja trafia do logu raz na rysowanie.
+    const QgsMapSettings &newSettings = mJob->mapSettings();
+    const double scaleRatio = mImageMapSettings.scale() > 0 ? newSettings.scale() / mImageMapSettings.scale() : 0;
+    bool covered = true;
+    QString reason;
+    double wfCover = -1;
+    QStringList missingList;
+    if ( std::abs( newSettings.rotation() - mImageMapSettings.rotation() ) > 0.01 )
+    {
+      covered = false;
+      reason = QStringLiteral( "zmieniony obrot" );
+    }
+    else if ( scaleRatio <= 0.5 || scaleRatio >= 2.0 )
+    {
+      covered = false;
+      reason = QStringLiteral( "skala x%1" ).arg( scaleRatio, 0, 'f', 2 );
+    }
+    else
+    {
+      // WorkFieldGIS 29.12.2026 [WF-PREVIEW-COVER] — v3 zrzucała podgląd, gdy brakowało
+      // choć jednego pola, którego dotyka nowy widok, a pola przepadały przy każdym kolejnym
+      // przesunięciu (test 14:38: 6 razy na 7). Teraz liczy się, jaką część nowego widoku
+      // pokrywa stary obraz z gotowymi polami. Od 30 % (WorkField/previewKeepMinCover; v4: 60 %) obraz
+      // zostaje, a brakujący pasek dochodzi przy końcu rysowania — częściowy obraz jednej
+      // wolnej warstwy i tak byłby w tym miejscu pusty.
+      // v5 (test 14:59): zrzucenie pokazuje częściowy obraz rysowany od zera także tam,
+      // gdzie stary obraz był dobry — to wygląda gorzej niż pusty pasek przy krawędzi.
+      static const double wfMinCover = QSettings().value( QStringLiteral( "WorkField/previewKeepMinCover" ), 0.3 ).toDouble();
+      QgsMapSettings oldUnrotated = mImageMapSettings;
+      oldUnrotated.setRotation( 0 );
+      const QgsRectangle oldRect = oldUnrotated.visibleExtent();
+      const double W = oldRect.width();
+      const double H = oldRect.height();
+      const QgsPointXY oldCenter = oldRect.center();
+      const QgsPointXY newCenter = newSettings.visibleExtent().center();
+      const double rad = mImageMapSettings.rotation() * M_PI / 180.0;
+      const double ddx = newCenter.x() - oldCenter.x();
+      const double ddy = newCenter.y() - oldCenter.y();
+      const double u = ddx * std::cos( rad ) + ddy * std::sin( rad );
+      const double v = -ddx * std::sin( rad ) + ddy * std::cos( rad );
+      if ( W <= 0 || H <= 0 )
+      {
+        covered = false;
+        reason = QStringLiteral( "pusty zasieg" );
+      }
+      else
+      {
+        // nowy widok w jednostkach starego ekranu, od jego środka; pola jak w startPreviewJob
+        const double x0 = u / W - 0.5 * scaleRatio;
+        const double x1 = u / W + 0.5 * scaleRatio;
+        const double y0 = v / H - 0.5 * scaleRatio;
+        const double y1 = v / H + 0.5 * scaleRatio;
+        const double total = ( x1 - x0 ) * ( y1 - y0 );
+        double have = 0;
+        for ( int r = 0; r <= 2; ++r )
+        {
+          for ( int c = 0; c <= 2; ++c )
+          {
+            const double ix = std::max( 0.0, std::min( x1, c - 0.5 ) - std::max( x0, c - 1.5 ) );
+            const double iy = std::max( 0.0, std::min( y1, 1.5 - r ) - std::max( y0, 0.5 - r ) );
+            if ( ix * iy <= 0 )
+              continue;
+            const int q = r * 3 + c;
+            if ( q == 4 || mWfReadyQuadrants.contains( q ) )
+              have += ix * iy;
+            else
+              missingList << QString::number( q );
+          }
+        }
+        wfCover = total > 0 ? have / total : 0;
+        if ( wfCover < wfMinCover )
+        {
+          covered = false;
+          reason = QStringLiteral( "pokrycie %1% (brak pol %2; przesuniecie %3 x %4 ekranu)" )
+                     .arg( qRound( wfCover * 100 ) )
+                     .arg( missingList.isEmpty() ? QStringLiteral( "-" ) : missingList.join( ',' ) )
+                     .arg( u / W, 0, 'f', 2 )
+                     .arg( v / H, 0, 'f', 2 );
+        }
+      }
+    }
+    if ( !mWfKeepLogged )
+    {
+      mWfKeepLogged = true;
+      QList<int> ready = mWfReadyQuadrants.values();
+      std::sort( ready.begin(), ready.end() );
+      QStringList readyList;
+      for ( int q : std::as_const( ready ) )
+        readyList << QString::number( q );
+      if ( covered )
+        qCInfo( wfPreviewLog ).noquote() << QStringLiteral( "[WF-PREVIEW-KEEP] podglad zostaje (pokrycie %1%; brak: %2; gotowe: %3)" )
+                                              .arg( qRound( wfCover * 100 ) )
+                                              .arg( missingList.isEmpty() ? QStringLiteral( "-" ) : missingList.join( ',' ), readyList.join( ',' ) );
+      else
+        qCInfo( wfPreviewLog ).noquote() << QStringLiteral( "[WF-PREVIEW-DROP] %1 (gotowe: %2; obrot %3)" )
+                                              .arg( reason, readyList.join( ',' ) )
+                                              .arg( mImageMapSettings.rotation(), 0, 'f', 2 );
+    }
+    if ( covered )
+      return;
+  }
 
   mImage = mJob->renderedImage();
   mImageMapSettings = mJob->mapSettings();
@@ -239,6 +464,98 @@ void QgsQuickMapCanvasMap::renderJobFinished()
   mImage = mJob->renderedImage();
   mImageMapSettings = mJob->mapSettings();
   clearPreviews();
+
+  // WorkFieldGIS 29.12.2026 [WF-PREVIEW-LOG] — czas widoku i najwolniejsze warstwy.
+  // Wskaźniki warstw sprawdzamy na liście projektu, zanim po nie sięgniemy.
+  if ( wfPreviewLog().isInfoEnabled() )
+  {
+    QgsProject *wfProject = mMapSettings->project() ? mMapSettings->project() : QgsProject::instance();
+    const QList<QgsMapLayer *> projectLayers = wfProject->mapLayers().values();
+    const QHash<QgsMapLayer *, int> times = mJob->perLayerRenderingTime();
+    QList<QPair<int, QString>> sorted;
+    for ( auto it = times.constBegin(); it != times.constEnd(); ++it )
+    {
+      if ( it.key() && projectLayers.contains( it.key() ) )
+        sorted << qMakePair( it.value(), it.key()->name() );
+    }
+    std::sort( sorted.begin(), sorted.end(), []( const QPair<int, QString> &a, const QPair<int, QString> &b ) { return a.first > b.first; } );
+    QStringList parts;
+    for ( int i = 0; i < sorted.size() && i < 8; ++i )
+      parts << QStringLiteral( "%1=%2ms" ).arg( sorted.at( i ).second ).arg( sorted.at( i ).first );
+    qCInfo( wfPreviewLog ).noquote() << QStringLiteral( "[WF-PREVIEW-LOG] widok %1 ms; warstwy: %2" )
+                                          .arg( mJobTimer.isValid() ? mJobTimer.elapsed() : -1 )
+                                          .arg( parts.join( QStringLiteral( ", " ) ) );
+  }
+
+  // WorkFieldGIS 29.12.2026 [WF-RENDER-TEST] — wyzwalacz pomiaru (plik w katalogu projektu)
+  {
+    QgsProject *wfTestProject = mMapSettings->project() ? mMapSettings->project() : QgsProject::instance();
+    const QString wfHome = wfTestProject->homePath();
+    const QString wfTrigger = wfHome + QStringLiteral( "/wf_render_test.txt" );
+    static QDateTime wfLastTrigger;
+    if ( !wfHome.isEmpty() && QFileInfo::exists( wfTrigger ) && QFileInfo( wfTrigger ).lastModified() != wfLastTrigger )
+    {
+      wfLastTrigger = QFileInfo( wfTrigger ).lastModified();
+      QString spec;
+      QFile triggerFile( wfTrigger );
+      if ( triggerFile.open( QIODevice::ReadOnly ) )
+        spec = QString::fromUtf8( triggerFile.readAll() ).trimmed();
+      triggerFile.close();
+      QFile::rename( wfTrigger, wfHome + QStringLiteral( "/wf_render_test_done_%1.txt" ).arg( QDateTime::currentDateTime().toString( QStringLiteral( "yyyyMMdd_HHmmss" ) ) ) );
+      QList<double> factors;
+      const QStringList tokens = spec.split( QRegularExpression( QStringLiteral( "[,;\\s]+" ) ), Qt::SkipEmptyParts );
+      for ( const QString &token : tokens )
+      {
+        bool ok = false;
+        const double value = token.toDouble( &ok );
+        if ( ok && value >= 1.0 && value <= 12.0 )
+          factors << value;
+      }
+      if ( factors.isEmpty() )
+        factors = { 2, 3, 4, 6, 8 };
+      qCInfo( wfPreviewLog ).noquote() << QStringLiteral( "[WF-RENDER-TEST] start: ekran %1 x %2 px, skala 1:%3, RSS %4 MB, szczyt %5 MB, mnozniki %6" )
+                                            .arg( mImageMapSettings.deviceOutputSize().width() )
+                                            .arg( mImageMapSettings.deviceOutputSize().height() )
+                                            .arg( qRound( mImageMapSettings.scale() ) )
+                                            .arg( wfProcStatusKb( "VmRSS:" ) / 1024 )
+                                            .arg( wfProcStatusKb( "VmHWM:" ) / 1024 )
+                                            .arg( spec.isEmpty() ? QStringLiteral( "2,3,4,6,8" ) : spec );
+      wfRunRenderTest( mImageMapSettings, factors );
+    }
+  }
+
+  // WorkFieldGIS 29.12.2026 [WF-PREVIEW-ORDER] — pola podglądu najpierw w kierunku
+  // ostatniego przesunięcia (te same kolejności co przy podążaniu za GPS w QML).
+  if ( mWfPrevValid )
+  {
+    // [WF-PREVIEW-ORDER] v3: kierunek w układzie ekranu, także dla obróconej mapy
+    QgsMapSettings wfUnrotated = mImageMapSettings;
+    wfUnrotated.setRotation( 0 );
+    const QgsRectangle wfNewExtent = wfUnrotated.visibleExtent();
+    const double ddx = wfNewExtent.center().x() - mWfPrevCenter.x();
+    const double ddy = wfNewExtent.center().y() - mWfPrevCenter.y();
+    const double rad = mImageMapSettings.rotation() * M_PI / 180.0;
+    const double u = ddx * std::cos( rad ) + ddy * std::sin( rad );
+    const double v = -ddx * std::sin( rad ) + ddy * std::cos( rad );
+    if ( std::hypot( u, v ) > 0.1 * wfNewExtent.width() )
+    {
+      double direction = std::atan2( u, v ) * 180.0 / M_PI;
+      if ( direction < 0 )
+        direction += 360.0;
+      static const QList<QList<int>> wfOrders = {
+        { 1, 2, 0, 5, 3, 8, 6, 7 }, // N
+        { 2, 5, 1, 8, 0, 7, 3, 6 }, // NE
+        { 5, 8, 2, 7, 1, 6, 0, 3 }, // E
+        { 8, 7, 5, 6, 2, 3, 1, 0 }, // SE
+        { 7, 8, 6, 5, 3, 2, 0, 1 }, // S
+        { 6, 7, 3, 8, 0, 5, 1, 2 }, // SW
+        { 3, 6, 0, 7, 1, 8, 2, 5 }, // W
+        { 0, 1, 3, 2, 6, 5, 7, 8 }, // NW
+      };
+      const int sector = static_cast<int>( std::floor( std::fmod( direction + 22.5, 360.0 ) / 45.0 ) ) % 8;
+      setPreviewJobsQuadrants( wfOrders.at( sector ) );
+    }
+  }
 
   // now we are in a slot called from mJob - do not delete it immediately
   // so the class is still valid when the execution returns to the class
@@ -874,6 +1191,8 @@ void QgsQuickMapCanvasMap::setPreviewJobsEnabled( bool enabled )
 void QgsQuickMapCanvasMap::clearPreviews()
 {
   mPreviewImages.clear();
+  mWfPreviewCount = 0; // WorkFieldGIS 29.12.2026 [WF-PREVIEW-KEEP]
+  mWfReadyQuadrants.clear(); // [WF-PREVIEW-KEEP2]
   mDirtyPreviewNodes = true;
 }
 
@@ -945,7 +1264,11 @@ void QgsQuickMapCanvasMap::startPreviewJob( int number )
   jobSettings.setOutputDpi( mapSettings.outputDpi() * ( 0.5 / mQuality ) );
 #endif
 
-  jobSettings.setFlag( Qgis::MapSettingsFlag::DrawLabeling, false );
+  // WorkFieldGIS 29.12.2026 [WF-PREVIEW-LABELS] — było zawsze false: etykiety
+  // dochodziły dopiero po pełnym przerysowaniu. Na łączeniach pól etykieta może
+  // chwilowo się powtórzyć albo urwać — do końca rysowania nowego widoku.
+  if ( !mWfPreviewLabels )
+    jobSettings.setFlag( Qgis::MapSettingsFlag::DrawLabeling, false );
   jobSettings.setFlag( Qgis::MapSettingsFlag::RenderPreviewJob, true );
   jobSettings.setFlag( Qgis::MapSettingsFlag::RecordProfile, false );
 
@@ -983,6 +1306,7 @@ void QgsQuickMapCanvasMap::startPreviewJob( int number )
   job->setProperty( "quadrant", quadrant );
   mPreviewJobs.append( job );
   connect( job, &QgsMapRendererJob::finished, this, &QgsQuickMapCanvasMap::previewJobFinished );
+  job->setProperty( "wfStartMs", QDateTime::currentMSecsSinceEpoch() ); // [WF-PREVIEW-LOG]
   job->start();
 }
 
@@ -1004,7 +1328,11 @@ void QgsQuickMapCanvasMap::stopPreviewJobs()
 void QgsQuickMapCanvasMap::schedulePreviewJob( int number )
 {
   mPreviewTimer.setSingleShot( true );
-  mPreviewTimer.setInterval( Qgis::PREVIEW_JOB_DELAY_MS );
+  // WorkFieldGIS 29.12.2026 [WF-PREVIEW-START] — było 250 ms (Qgis::PREVIEW_JOB_DELAY_MS) przed
+  // pierwszym polem. Test 14:59: przesunięcia co ok. 1,5 s, pierwsze pole często nie zdążało.
+  // Dotknięcie i tak przerywa pola, więc czekanie nic nie chroni.
+  static const int wfStartDelayMs = QSettings().value( QStringLiteral( "WorkField/previewStartDelayMs" ), 30 ).toInt();
+  mPreviewTimer.setInterval( number == 0 ? wfStartDelayMs : Qgis::PREVIEW_JOB_DELAY_MS );
   disconnect( mPreviewTimerConnection );
   mPreviewTimerConnection = connect( &mPreviewTimer, &QTimer::timeout, this, [this, number]() {
     startPreviewJob( number );
@@ -1019,6 +1347,14 @@ void QgsQuickMapCanvasMap::previewJobFinished()
 
   const int quadrant = job->property( "quadrant" ).toInt();
   mPreviewImages.insert( quadrant, job->renderedImage() );
+  // WorkFieldGIS 29.12.2026 [WF-PREVIEW-KEEP] [WF-PREVIEW-LOG]
+  ++mWfPreviewCount;
+  mWfReadyQuadrants.insert( quadrant ); // [WF-PREVIEW-KEEP2]
+  qCInfo( wfPreviewLog ).noquote() << QStringLiteral( "[WF-PREVIEW-LOG] pole %1 gotowe: %2 ms (%3/%4)" )
+                                        .arg( quadrant )
+                                        .arg( QDateTime::currentMSecsSinceEpoch() - job->property( "wfStartMs" ).toLongLong() )
+                                        .arg( mWfPreviewCount )
+                                        .arg( mPreviewJobsQuadrants.size() );
   mPreviewJobs.removeAll( job );
 
   const int number = job->property( "number" ).toInt() + 1;
