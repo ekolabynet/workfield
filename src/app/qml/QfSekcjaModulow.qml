@@ -202,12 +202,13 @@ Item {
       return;
     }
     if (akcja.okno === "podklady") {
-      // Wspólne okno aplikacji (QfPodklady.qml) — moduł tylko do niego prowadzi.
-      if (typeof oknoPodkladow === "undefined") {
+      // Wspólne okno aplikacji — moduł tylko do niego prowadzi.
+      // WorkFieldGIS 29.12.2026 [WF-BASEMAP-ENTRY] — katalog podkładów (QfBasemapScreen.qml)
+      if (typeof basemapScreen === "undefined") {
         displayToast(qsTr("Ta wersja aplikacji nie ma okna podkładów"), "warning");
         return;
       }
-      oknoPodkladow.otworz(sekcja.szuflada);
+      basemapScreen.otworz(sekcja.szuflada);
       return;
     }
     // Każde inne "okno" to objectName okna aplikacji — moduł podaje je sam.

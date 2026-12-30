@@ -58,6 +58,9 @@ ApplicationWindow {
                              "title": qsTr("Otwórz projekt"),
                              "pattern": /\.(qgs|qgz|gpkg)$/i,
                              "place": "projekty",
+                             "recent": true, // [WF-RECENT-PROJECTS] 30.12.2026 — ostatnie projekty nad listą
+                             // [WF-OPEN-ONLY-PROJECTS] 30.12.2026 — domyślnie widać tylko pliki projektów
+                             "nameFilters": ["*.qgs", "*.qgz", "*.QGS", "*.QGZ"],
                              "confirmText": qsTr("Otwórz"),
                              "done": function (sciezka) {
                                iface.loadFile(sciezka, FileUtils.fileName(sciezka, false));
@@ -6786,7 +6789,7 @@ ApplicationWindow {
     szufladaLewa: dashBoard
     szufladaPrawa: dataDrawer
     oknoWtyczek: pluginManagerSettings
-    podklady: oknoPodkladow
+    podklady: basemapScreen
     daneWysokosciowe: oknoDaneWysokosciowe
     importCAD: oknoImportuCAD
     georeferencja: oknoGeoreferencji
@@ -9654,15 +9657,10 @@ ApplicationWindow {
 
   }
 
+  // WorkFieldGIS 29.12.2026 [WF-BASEMAP-ENTRY] — jedno okno podkładów (katalog). Wejść jest kilka
+  // (lewa szuflada, karta modułu, „Jak zacząć”); okno pośrednie QfPodklady usunięte z drogi.
   QfBasemapScreen {
     id: basemapScreen
-    t: Theme
-  }
-
-  // WorkField 21.09.2026 - jedno wejscie do podkladow i danych wysokosciowych.
-  // Wejsc jest kilka (lewa szuflada, karta modulu, prawa szuflada), okno jedno.
-  QfPodklady {
-    id: oknoPodkladow
     t: Theme
   }
 

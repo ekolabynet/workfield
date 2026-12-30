@@ -617,6 +617,14 @@ class NarzedziaProjektu : public QObject
     Q_INVOKABLE QVariantMap ensureOsmVectorBasemap( QgsProject *project );
 
     /**
+     * WorkFieldGIS 30.12.2026 [WF-RECENT-PROJECTS] — metryczka projektu do okna „Otwórz projekt”:
+     * { istnieje, obiekty (suma obiektów warstw z geometrią we wszystkich *.gpkg w folderze
+     * projektu, -1 gdy nie wiadomo), bazy, edycja (najnowsza modyfikacja projektu, baz i -wal),
+     * katalog }. Bazy otwierane wyłącznie do odczytu (immutable) — nic nie powstaje obok danych.
+     */
+    Q_INVOKABLE QVariantMap podsumowanieProjektu( const QString &sciezkaProjektu ) const;
+
+    /**
      * [WF-ESRI-HIDDEN] WorkFieldGIS 24.11.2026 — ustawia widoczność w legendzie
      * warstw o podanej nazwie (warstwa zostaje w projekcie, tylko zgaszona).
      * Zwraca liczbę zmienionych węzłów legendy.

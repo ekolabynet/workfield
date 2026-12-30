@@ -23,7 +23,7 @@ import Theme
 QfWindowFrame {
   id: oknoPodkladow
 
-  title: qsTr("Podkłady i dane wysokościowe")
+  title: qsTr("Podkłady")
   exitMode: "close"
 
   property var t: Theme
@@ -49,6 +49,8 @@ QfWindowFrame {
 
   focus: true
 
+  // WorkFieldGIS 29.12.2026 [WF-BASEMAP-ORDER] — dwie wyraźne części: z sieci i do pracy
+  // bez sieci. Ortofotomapa offline była schowana w oknie „Dane wysokościowe”.
   Text {
     Layout.fillWidth: true
     text: qsTr("Wszystko, co kładzie się POD dane zebrane w terenie. Nowy podkład wchodzi na sam dół listy warstw.")
@@ -57,10 +59,27 @@ QfWindowFrame {
     wrapMode: Text.WordWrap
   }
 
+  // ── A. z sieci ────────────────────────────────────────────────────
+  Text {
+    Layout.fillWidth: true
+    topPadding: 10
+    text: qsTr("Z sieci")
+    font: oknoPodkladow.t.strongFont
+    color: oknoPodkladow.t.mainTextColor
+  }
+
+  Text {
+    Layout.fillWidth: true
+    text: qsTr("Rysują się na bieżąco i nie zostają w telefonie — bez zasięgu znikają.")
+    font: oknoPodkladow.t.tinyFont
+    color: oknoPodkladow.t.secondaryTextColor
+    wrapMode: Text.WordWrap
+  }
+
   QfPozycjaMenu {
     Layout.fillWidth: true
     t: oknoPodkladow.t
-    text: qsTr("Podkład mapowy: ortofoto, mapy, XYZ, WMS…")
+    text: qsTr("Podkład mapowy: mapy świata, GUGiK, WMS, XYZ…")
     ikona: "wfg_podklad"
     onClicked: {
       oknoPodkladow.close();
@@ -68,10 +87,25 @@ QfWindowFrame {
     }
   }
 
+  Rectangle {
+    Layout.fillWidth: true
+    Layout.topMargin: 6
+    Layout.preferredHeight: 1
+    color: oknoPodkladow.t.controlBorderColor
+  }
+
+  // ── B. do pracy bez sieci ─────────────────────────────────────────
   Text {
     Layout.fillWidth: true
-    Layout.leftMargin: 8
-    text: qsTr("Rysuje się z sieci i nie zostaje w telefonie — bez zasięgu zniknie.")
+    topPadding: 6
+    text: qsTr("Do pracy bez sieci")
+    font: oknoPodkladow.t.strongFont
+    color: oknoPodkladow.t.mainTextColor
+  }
+
+  Text {
+    Layout.fillWidth: true
+    text: qsTr("Pobierają się do katalogu projektu i działają bez zasięgu.")
     font: oknoPodkladow.t.tinyFont
     color: oknoPodkladow.t.secondaryTextColor
     wrapMode: Text.WordWrap
@@ -80,23 +114,36 @@ QfWindowFrame {
   QfPozycjaMenu {
     Layout.fillWidth: true
     t: oknoPodkladow.t
-    text: qsTr("Dane wysokościowe: NMT, NMPT, CHM…")
-    ikona: "wfg_rzezba"
+    text: qsTr("Ortofotomapa GUGiK…")
+    ikona: "wfg_podklad"
     onClicked: {
       oknoPodkladow.close();
+      oknoDaneWysokosciowe.rodzaj = "ORTO";
       oknoDaneWysokosciowe.open();
     }
   }
 
-  Text {
+  QfPozycjaMenu {
     Layout.fillWidth: true
-    Layout.leftMargin: 8
-    text: qsTr("Pobierają się arkuszami do projektu i działają bez zasięgu.")
-    font: oknoPodkladow.t.tinyFont
-    color: oknoPodkladow.t.secondaryTextColor
-    wrapMode: Text.WordWrap
+    t: oknoPodkladow.t
+    text: qsTr("Dane wysokościowe: NMT, NMPT, CHM, warstwice…")
+    ikona: "wfg_rzezba"
+    onClicked: {
+      oknoPodkladow.close();
+      if (oknoDaneWysokosciowe.rodzaj === "ORTO")
+        oknoDaneWysokosciowe.rodzaj = "NMT";
+      oknoDaneWysokosciowe.open();
+    }
   }
 
+  Rectangle {
+    Layout.fillWidth: true
+    Layout.topMargin: 6
+    Layout.preferredHeight: 1
+    color: oknoPodkladow.t.controlBorderColor
+  }
+
+  // ── C. inne ───────────────────────────────────────────────────────
   QfPozycjaMenu {
     Layout.fillWidth: true
     t: oknoPodkladow.t

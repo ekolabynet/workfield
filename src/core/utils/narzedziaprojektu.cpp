@@ -47,6 +47,8 @@
 #include <qgssymbol.h>                    // [WF-CRS-CONVERT-STYLE]
 #include <qgssymbollayerutils.h>          // [WF-CRS-CONVERT-STYLE]
 #include <QDomDocument> // WF-DUPLIKAT
+#include <QPair>        // [WF-RECENT-PROJECTS]
+#include <QUrl>         // [WF-RECENT-PROJECTS]
 #include <QRegularExpression> // WF-DUPLIKAT
 
 #include <sqlite3.h>
@@ -1794,6 +1796,74 @@ int NarzedziaProjektu::setLayerVisibleByName( QgsProject *project, const QString
     }
   }
   return changed;
+}
+
+// WorkFieldGIS 30.12.2026 [WF-RECENT-PROJECTS] — metryczka projektu do okna „Otwórz projekt”
+// (Piotr 07:11–07:13: ostatnie projekty z miniaturami, liczba obiektów, data ostatniej edycji).
+// Tylko odczyt: bazy otwierane jako SQLITE_OPEN_READONLY z `immutable=1` — bez blokad i bez
+// zakładania -wal/-shm obok cudzych danych (FileUtils.zapytanieSql otwiera do zapisu, więc nie).
+// Liczba obiektów: suma feature_count z gpkg_ogr_contents dla tabel z geometrią, ze wszystkich
+// *.gpkg w folderze projektu (bez podfolderów: kopie, kosz). Zapisy jeszcze w -wal nie są
+// liczone — to metryczka, nie inwentarz. Data edycji: najnowsza modyfikacja pliku projektu,
+// baz i ich dzienników -wal. Wynik trzymany w sesji, dopóki ta data się nie zmieni.
+// 30.12.2026 07:34: „cad” = liczba rysunków DXF/DWG w folderze — projekt 3853_24_pin3 miał pustą
+// bazę (0 obiektów, sprawdzone), a wszystko na mapie z rysunku DXF 7,5 MB; samo „0” myliło.
+QVariantMap NarzedziaProjektu::podsumowanieProjektu( const QString &sciezkaProjektu ) const
+{
+  QVariantMap wynik;
+  const QFileInfo projekt( sciezkaProjektu );
+  wynik[QStringLiteral( "istnieje" )] = projekt.exists();
+  wynik[QStringLiteral( "obiekty" )] = -1;
+  wynik[QStringLiteral( "bazy" )] = 0;
+  wynik[QStringLiteral( "katalog" )] = projekt.absoluteDir().dirName();
+  if ( !projekt.exists() )
+    return wynik;
+
+  const QDir katalog = projekt.absoluteDir();
+  QDateTime edycja = projekt.lastModified();
+  const QFileInfoList bazy = katalog.entryInfoList( { QStringLiteral( "*.gpkg" ) }, QDir::Files );
+  for ( const QFileInfo &baza : bazy )
+  {
+    if ( baza.lastModified() > edycja )
+      edycja = baza.lastModified();
+    const QFileInfo dziennik( baza.absoluteFilePath() + QStringLiteral( "-wal" ) );
+    if ( dziennik.exists() && dziennik.lastModified() > edycja )
+      edycja = dziennik.lastModified();
+  }
+  wynik[QStringLiteral( "edycja" )] = edycja;
+  wynik[QStringLiteral( "bazy" )] = bazy.size();
+  wynik[QStringLiteral( "cad" )] = katalog.entryInfoList( { QStringLiteral( "*.dxf" ), QStringLiteral( "*.dwg" ), QStringLiteral( "*.DXF" ), QStringLiteral( "*.DWG" ) }, QDir::Files ).size();
+
+  static QHash<QString, QPair<QDateTime, int>> pamiec;
+  const auto znane = pamiec.constFind( projekt.absoluteFilePath() );
+  if ( znane != pamiec.constEnd() && znane->first == edycja )
+  {
+    wynik[QStringLiteral( "obiekty" )] = znane->second;
+    return wynik;
+  }
+
+  int suma = -1;
+  for ( const QFileInfo &baza : bazy )
+  {
+    const QByteArray uri = QUrl::fromLocalFile( baza.absoluteFilePath() ).toString( QUrl::FullyEncoded ).toUtf8() + "?immutable=1";
+    sqlite3 *db = nullptr;
+    if ( sqlite3_open_v2( uri.constData(), &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr ) != SQLITE_OK )
+    {
+      if ( db )
+        sqlite3_close( db );
+      continue;
+    }
+    sqlite3_stmt *st = nullptr;
+    const char *sql = "SELECT COALESCE(SUM(o.feature_count), 0) FROM gpkg_ogr_contents o "
+                      "JOIN gpkg_contents c ON c.table_name = o.table_name WHERE c.data_type = 'features'";
+    if ( sqlite3_prepare_v2( db, sql, -1, &st, nullptr ) == SQLITE_OK && sqlite3_step( st ) == SQLITE_ROW )
+      suma = ( suma < 0 ? 0 : suma ) + sqlite3_column_int( st, 0 );
+    sqlite3_finalize( st );
+    sqlite3_close( db );
+  }
+  pamiec.insert( projekt.absoluteFilePath(), qMakePair( edycja, suma ) );
+  wynik[QStringLiteral( "obiekty" )] = suma;
+  return wynik;
 }
 
 QVariantMap NarzedziaProjektu::ensureOsmVectorBasemap( QgsProject *project )

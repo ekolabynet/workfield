@@ -13,6 +13,25 @@ import org.qfield.gui
 ListView {
   id: legend
 
+  // WorkFieldGIS 30.12.2026 [WF-LEGEND-ARROWS] — rozmiar trójkąta strzałek przestawiania z ustawień
+  // (Teren → Panele warstw), od razu po zmianie: settingChanged. `settings` bywa cudzym obiektem
+  // (QfToolButton, 18.08.2026), stąd sprawdzenie valueInt.
+  readonly property var appSettings: typeof settings !== "undefined" && settings !== null && typeof settings.valueInt === "function" ? settings : null
+  property int arrowSize: readArrowSize()
+
+  function readArrowSize() {
+    return appSettings ? Math.max(8, Math.min(24, appSettings.valueInt("WorkField/legendArrowSize", 12))) : 12;
+  }
+
+  Connections {
+    target: legend.appSettings
+    ignoreUnknownSignals: true
+    function onSettingChanged(key) {
+      if (key === "WorkField/legendArrowSize")
+        legend.arrowSize = legend.readArrowSize();
+    }
+  }
+
   property QfInformationPopup informationPopup
   property bool isVisible: false
   property VectorLayer activeLayer
@@ -256,6 +275,9 @@ ListView {
           visible: Type != QfFlatLayerTreeModel.Image
           width: rectangle.width - itemPadding - 46 // legend icon + right padding
           - collapsedState.width - (layerVisibility.isVisible ? layerVisibility.width : -5) - badges.width
+          // 30.12.2026 [WF-LEGEND-ARROWS]: ołówek aktywnej warstwy (22 px + odstęp 5) też zabiera miejsce —
+          // bez tego w zaznaczonym wierszu dolna strzałka wypadała za krawędź panelu (zrzut Piotra 07:00)
+          - (activeLayerMarker.visible ? activeLayerMarker.width + 5 : 0)
           padding: 3
           leftPadding: 0
           text: Name
@@ -333,14 +355,36 @@ ListView {
             // 28 px, nie 40: `layerName` liczy swoja szerokosc odejmujac
             // `badges.width`, wiec kazdy piksel strzalek zabiera nazwie.
             // Przy 40 nazwa gubila 80 px i podglady stylu sie nie miescily.
-            height: 28
-            width: 28
+            height: Math.max(28, legend.arrowSize + 8)
+            width: Math.max(28, legend.arrowSize + 8)
             padding: 0
             enabled: isVisible
             bgcolor: 'transparent'
             opacity: 0.7
-            icon.source: QfTheme.getThemeVectorIcon('ic_arrow_drop_up_48dp')
-            icon.color: QfTheme.mainTextColor
+            // WorkFieldGIS 30.12.2026 [WF-LEGEND-ARROWS] — trójkąt ok. 3× większy (Piotr): ikona
+            // 48dp ma trójkąt na ok. 40% pola, a przycisk rysuje ją na połowie wysokości — wychodziło
+            // ok. 6 px. Sam trójkąt 1:1, rozmiar z ustawień (domyślnie 12 px), przycisk co najmniej 28 px.
+            contentItem: Canvas {
+              property color fill: QfTheme.mainTextColor
+              property real half: legend.arrowSize / 2
+              onFillChanged: requestPaint()
+              onHalfChanged: requestPaint()
+              onWidthChanged: requestPaint()
+              onHeightChanged: requestPaint()
+              onPaint: {
+                const ctx = getContext("2d");
+                const w = width;
+                const h = height;
+                ctx.reset();
+                ctx.fillStyle = fill;
+                ctx.beginPath();
+                ctx.moveTo(w / 2, h / 2 - half);
+                ctx.lineTo(w / 2 + half, h / 2 + half);
+                ctx.lineTo(w / 2 - half, h / 2 + half);
+                ctx.closePath();
+                ctx.fill();
+              }
+            }
 
             onClicked: {
               const w = VectorLayerPointer ? VectorLayerPointer : MapLayerPointer;
@@ -358,7 +402,8 @@ ListView {
               // Most przelicza kolejnosc rysowania. Slucha sygnalow modelu,
               // a ten byl zamrozony — bez tego mapa zostawala przy starej
               // kolejnosci az do ponownego otwarcia projektu.
-              if (typeof layerTreeBridge !== "undefined")
+              // 30.12.2026: na telefonie layerTreeBridge istnieje, ale bywa pusty (TypeError 29.12)
+              if (typeof layerTreeBridge !== "undefined" && layerTreeBridge)
                 layerTreeBridge.setCanvasLayers();
             }
           }
@@ -369,14 +414,36 @@ ListView {
             // 28 px, nie 40: `layerName` liczy swoja szerokosc odejmujac
             // `badges.width`, wiec kazdy piksel strzalek zabiera nazwie.
             // Przy 40 nazwa gubila 80 px i podglady stylu sie nie miescily.
-            height: 28
-            width: 28
+            height: Math.max(28, legend.arrowSize + 8)
+            width: Math.max(28, legend.arrowSize + 8)
             padding: 0
             enabled: isVisible
             bgcolor: 'transparent'
             opacity: 0.7
-            icon.source: QfTheme.getThemeVectorIcon('ic_arrow_drop_down_48dp')
-            icon.color: QfTheme.mainTextColor
+            // WorkFieldGIS 30.12.2026 [WF-LEGEND-ARROWS] — trójkąt ok. 3× większy (Piotr): ikona
+            // 48dp ma trójkąt na ok. 40% pola, a przycisk rysuje ją na połowie wysokości — wychodziło
+            // ok. 6 px. Sam trójkąt 1:1, rozmiar z ustawień (domyślnie 12 px), przycisk co najmniej 28 px.
+            contentItem: Canvas {
+              property color fill: QfTheme.mainTextColor
+              property real half: legend.arrowSize / 2
+              onFillChanged: requestPaint()
+              onHalfChanged: requestPaint()
+              onWidthChanged: requestPaint()
+              onHeightChanged: requestPaint()
+              onPaint: {
+                const ctx = getContext("2d");
+                const w = width;
+                const h = height;
+                ctx.reset();
+                ctx.fillStyle = fill;
+                ctx.beginPath();
+                ctx.moveTo(w / 2 - half, h / 2 - half);
+                ctx.lineTo(w / 2 + half, h / 2 - half);
+                ctx.lineTo(w / 2, h / 2 + half);
+                ctx.closePath();
+                ctx.fill();
+              }
+            }
 
             onClicked: {
               const w = VectorLayerPointer ? VectorLayerPointer : MapLayerPointer;
@@ -394,7 +461,8 @@ ListView {
               // Most przelicza kolejnosc rysowania. Slucha sygnalow modelu,
               // a ten byl zamrozony — bez tego mapa zostawala przy starej
               // kolejnosci az do ponownego otwarcia projektu.
-              if (typeof layerTreeBridge !== "undefined")
+              // 30.12.2026: na telefonie layerTreeBridge istnieje, ale bywa pusty (TypeError 29.12)
+              if (typeof layerTreeBridge !== "undefined" && layerTreeBridge)
                 layerTreeBridge.setCanvasLayers();
             }
           }

@@ -72,6 +72,13 @@ QfWindowFrame {
   property var pickPattern: null
   property var pickDone: null
   property string selectedPath: ""
+  // [WF-RECENT-PROJECTS] 30.12.2026 — pasek „Ostatnie projekty” (tylko „Otwórz projekt”, opts.recent)
+  property bool showRecent: false
+  // [WF-OPEN-ONLY-PROJECTS] 30.12.2026 — filtr nazw z opts.nameFilters (np. *.qgs, *.qgz):
+  // pliki innych rodzajów schowane (foldery zostają); przełącznik obok „najnowsze”, wybór pamiętany
+  property var pickNameFilters: []
+  readonly property bool onlyMatching: mode === "pickFile" && pickNameFilters.length > 0 && pickSettings.onlyProjectsWhenOpening
+  property var recentItems: []
   //! a system place to point at (phone): the file is probably there
   property string hintPlace: ""
   readonly property string phoneDownloads: "/storage/emulated/0/Download"
@@ -81,6 +88,13 @@ QfWindowFrame {
   readonly property var projectPattern: /\.(qgs|qgz)$/i
   readonly property var dataPattern: /\.(gpkg|shp|geojson|json|kml|kmz|gpx|csv|tif|tiff|jp2|vrt|mbtiles|sqlite|dxf)$/i
   readonly property var imagePattern: /\.(jpg|jpeg|png)$/i
+
+  // [WF-OPEN-ONLY-PROJECTS] klucz WorkField/onlyProjectsWhenOpening
+  Settings {
+    id: pickSettings
+    category: "WorkField"
+    property bool onlyProjectsWhenOpening: true
+  }
 
   // the same key as the Magazyn section (QfStudioSection): one root for both
   Settings {
@@ -186,6 +200,9 @@ QfWindowFrame {
     pickPattern = opts.pattern || null;
     pickDone = opts.done || null;
     selectedPath = "";
+    showRecent = opts.recent === true;
+    pickNameFilters = opts.nameFilters || [];
+    recentItems = showRecent ? buildRecentItems() : [];
     hintPlace = "";
     buildPlaces();
     const wanted = opts.place || "projekt";
@@ -214,6 +231,49 @@ QfWindowFrame {
     if (mode === "pickFolder")
       return isDir;
     return mode !== "pickFile" || isDir || pickPattern === null || pickPattern.test(name);
+  }
+
+  /**
+   * WorkFieldGIS 30.12.2026 [WF-RECENT-PROJECTS] (Piotr 07:11–07:13) — ostatnie projekty z miniaturami,
+   * liczbą obiektów i datą ostatniej edycji, wewnątrz okna „Otwórz projekt”. Źródło: ta sama lista,
+   * co na ekranie powitalnym (recentProjectListModel, ustawienia QGIS /qgis/recentProjects).
+   * Tylko projekty lokalne (.qgs/.qgz), które wciąż istnieją; najwyżej 8. Role modelu: typ = UserRole,
+   * tytuł +1, ścieżka +2, miniatura +3 (QfRecentProjectListModel::Role).
+   */
+  function buildRecentItems() {
+    const m = typeof recentProjectListModel !== "undefined" ? recentProjectListModel : null;
+    const out = [];
+    if (!m)
+      return out;
+    const userRole = 256;
+    for (let i = 0; i < m.rowCount() && out.length < 8; ++i) {
+      const idx = m.index(i, 0);
+      const type = m.data(idx, userRole);
+      const path = String(m.data(idx, userRole + 2) || "");
+      if (type !== 0 || !projectPattern.test(path) || !FileUtils.fileExists(path))
+        continue;
+      out.push({
+        "path": path,
+        "title": String(m.data(idx, userRole + 1) || ""),
+        "thumbnail": String(m.data(idx, userRole + 3) || "")
+      });
+    }
+    return out;
+  }
+
+  // 30.12.2026 07:34: „w bazie” — liczone są obiekty z baz GeoPackage; rysunek CAD (DXF/DWG)
+  // tylko zaznaczony, bez liczenia (projekt 3853_24_pin3: baza pusta, wszystko w DXF 7,5 MB)
+  function objectsText(n, cad) {
+    const tail = cad > 0 ? qsTr(" · CAD") : "";
+    if (n < 0)
+      return (cad > 0 ? qsTr("rysunek CAD, bez bazy") : qsTr("bez bazy GeoPackage"));
+    const last = n % 10;
+    const lastTwo = n % 100;
+    if (n === 1)
+      return qsTr("1 obiekt w bazie") + tail;
+    if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14))
+      return qsTr("%1 obiekty w bazie").arg(n) + tail;
+    return qsTr("%1 obiektów w bazie").arg(n) + tail;
   }
 
   function finishPick(path) {
@@ -728,6 +788,115 @@ QfWindowFrame {
     }
   }
 
+  // [WF-RECENT-PROJECTS] 30.12.2026 — ostatnie projekty: karty z miniaturą NAD oboma panelami
+  // (Piotr 07:29: to osobne wejście, nie część folderu z lewego panelu „Miejsca”)
+  Text {
+    visible: browser.mode === "pickFile" && browser.showRecent && browser.recentItems.length > 0
+    Layout.topMargin: 4
+    text: qsTr("OSTATNIE PROJEKTY")
+    color: Theme.secondaryTextColor
+    font.pointSize: Theme.tinyFont.pointSize
+    font.bold: true
+  }
+
+  ListView {
+    id: recentRow
+    visible: browser.mode === "pickFile" && browser.showRecent && browser.recentItems.length > 0
+    Layout.fillWidth: true
+    Layout.preferredHeight: visible ? 182 : 0
+    orientation: ListView.Horizontal
+    spacing: 8
+    clip: true
+    model: browser.recentItems
+
+    delegate: Item {
+      id: recentCard
+
+      required property var modelData
+      readonly property var info: typeof NarzedziaProjektu !== "undefined" ? NarzedziaProjektu.podsumowanieProjektu(modelData.path) : null
+      readonly property bool isCurrent: qgisProject && String(qgisProject.fileName) === modelData.path
+
+      width: 156
+      height: recentRow.height
+
+      Rectangle {
+        anchors.fill: parent
+        radius: 6
+        color: recentCard.isCurrent ? Qt.rgba(0, 0.54, 0.48, 0.25) : Qt.rgba(0.5, 0.5, 0.5, 0.15)
+        border.width: 1
+        border.color: recentCard.isCurrent ? Theme.mainColor : Theme.controlBorderColor
+      }
+
+      Column {
+        anchors.fill: parent
+        anchors.margins: 6
+        spacing: 2
+
+        Item {
+          width: parent.width
+          height: 84
+          clip: true
+
+          Rectangle {
+            anchors.fill: parent
+            radius: 4
+            color: Qt.rgba(0.5, 0.5, 0.5, 0.2)
+          }
+          Image {
+            anchors.fill: parent
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: false
+            source: recentCard.modelData.thumbnail !== "" ? (recentCard.modelData.thumbnail.startsWith("/") ? "file://" + recentCard.modelData.thumbnail : recentCard.modelData.thumbnail) : "image://projects/" + recentCard.modelData.path
+          }
+        }
+
+        Text {
+          width: parent.width
+          text: recentCard.modelData.title !== "" ? recentCard.modelData.title : FileUtils.fileName(recentCard.modelData.path, false)
+          color: Theme.mainTextColor
+          font.pointSize: Theme.tipFont.pointSize
+          font.bold: true
+          wrapMode: Text.Wrap
+          maximumLineCount: 2
+          elide: Text.ElideRight
+        }
+        Text {
+          width: parent.width
+          text: recentCard.info ? browser.objectsText(recentCard.info.obiekty, recentCard.info.cad !== undefined ? recentCard.info.cad : 0) : ""
+          color: Theme.mainTextColor
+          font.pointSize: Theme.tinyFont.pointSize
+          elide: Text.ElideRight
+        }
+        Text {
+          width: parent.width
+          text: recentCard.info && recentCard.info.edycja ? qsTr("edycja %1").arg(Qt.formatDateTime(recentCard.info.edycja, "dd.MM.yyyy HH:mm")) : ""
+          color: Theme.secondaryTextColor
+          font.pointSize: Theme.tinyFont.pointSize
+          elide: Text.ElideRight
+        }
+        Text {
+          width: parent.width
+          text: recentCard.isCurrent ? qsTr("otwarty teraz") : (iface.naKarcie(recentCard.modelData.path) ? qsTr("karta SD · ") : "") + (recentCard.info ? recentCard.info.katalog : "")
+          color: recentCard.isCurrent ? Theme.mainColor : Theme.secondaryTextColor
+          font.pointSize: Theme.tinyFont.pointSize
+          elide: Text.ElideMiddle
+        }
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        onClicked: {
+          // bieżący projekt: tylko zamknięcie okna, bez ponownego wczytywania
+          if (recentCard.isCurrent)
+            browser.close();
+          else
+            browser.finishPick(recentCard.modelData.path);
+        }
+      }
+    }
+  }
+
   // ── window body ──────────────────────────────────────────────────────────
   RowLayout {
     id: bodyRow
@@ -907,6 +1076,21 @@ QfWindowFrame {
         }
 
         Text {
+          // [WF-OPEN-ONLY-PROJECTS] Piotr 07:29: przy otwieraniu projektu inne pliki są niepotrzebne
+          visible: browser.mode === "pickFile" && browser.pickNameFilters.length > 0
+          text: pickSettings.onlyProjectsWhenOpening ? qsTr("tylko projekty") : qsTr("wszystkie pliki")
+          color: "#4DB6AC"
+          font.pointSize: Theme.tinyFont.pointSize
+          Layout.rightMargin: 10
+
+          MouseArea {
+            anchors.fill: parent
+            anchors.margins: -8
+            onClicked: pickSettings.onlyProjectsWhenOpening = !pickSettings.onlyProjectsWhenOpening
+          }
+        }
+
+        Text {
           text: browser.sortByName ? qsTr("A–Z") : qsTr("najnowsze")
           color: Theme.secondaryTextColor
           font.pointSize: Theme.tinyFont.pointSize
@@ -992,6 +1176,8 @@ QfWindowFrame {
           showDotAndDotDot: false
           showHidden: false
           sortField: browser.sortByName ? FolderListModel.Name : FolderListModel.Time
+          // [WF-OPEN-ONLY-PROJECTS] nameFilters chowają tylko pliki, foldery zostają
+          nameFilters: browser.onlyMatching ? browser.pickNameFilters : ["*"]
         }
 
         delegate: Rectangle {

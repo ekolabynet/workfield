@@ -22,6 +22,24 @@ import Theme
 Drawer {
   id: dashBoard
 
+  // WorkFieldGIS 30.12.2026 [WF-LAYER-NAMES-WRAP] — pełne nazwy warstw w panelu „Warstwy”,
+  // łamane na kolejne wiersze (Teren → Panele warstw; domyślnie wyłączone = jedna linia ze
+  // skrótem w środku, decyzja 25.09.2026). Reaguje od razu: settingChanged.
+  property bool layerNamesWrap: readLayerNamesWrap()
+
+  function readLayerNamesWrap() {
+    return typeof settings !== "undefined" && settings !== null && typeof settings.valueBool === "function" ? settings.valueBool("WorkField/layerNamesWrap", false) : false;
+  }
+
+  Connections {
+    target: typeof settings !== "undefined" && settings !== null && typeof settings.valueBool === "function" ? settings : null
+    ignoreUnknownSignals: true
+    function onSettingChanged(key) {
+      if (key === "WorkField/layerNamesWrap")
+        dashBoard.layerNamesWrap = dashBoard.readLayerNamesWrap();
+    }
+  }
+
   property var t: Theme
 
   // [WF-BUTTONS] Decision buttons of the drawer's popups. Field test 23.10:
@@ -2861,7 +2879,8 @@ Drawer {
           // wysokosciowe (NMT, NMPT, CHM) za jednymi drzwiami.
           text: qsTr("Podkłady i dane wysokościowe")
           ikona: "wfg_podklad"
-          onClicked: oknoPodkladow.otworz(dashBoard)
+          // WorkFieldGIS 29.12.2026 [WF-BASEMAP-ENTRY] — wprost do katalogu podkładów
+          onClicked: basemapScreen.otworz(dashBoard)
         }
         QfPozycjaMenu {
           text: qsTr("Dodaj z pliku")
@@ -3209,7 +3228,10 @@ Drawer {
             text: model.Name
             font: t.tipFont
             color: isCurrent ? t.mainOverlayColor : t.mainTextColor
-            elide: Text.ElideMiddle
+            // [WF-LAYER-NAMES-WRAP] pełna nazwa: łamanie na spacjach, a długie słowo gdziekolwiek;
+            // bez skrótu — wiersz rośnie (height liczy implicitHeight)
+            wrapMode: dashBoard.layerNamesWrap ? Text.Wrap : Text.NoWrap
+            elide: dashBoard.layerNamesWrap ? Text.ElideNone : Text.ElideMiddle
           }
 
           // [WF-CRS-ICON] Layer CRS differs from the project's: a globe with a graticule

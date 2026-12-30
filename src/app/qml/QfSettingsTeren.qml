@@ -123,6 +123,62 @@ ColumnLayout {
       }
     }
 
+    // WorkFieldGIS 30.12.2026 [WF-LEGEND-ARROWS] [WF-LAYER-NAMES-WRAP] — panele warstw (Piotr 06:59, 07:00)
+    Text {
+      Layout.fillWidth: true
+      Layout.topMargin: 8
+      text: qsTr("Panele warstw")
+      color: Theme.secondaryTextColor
+      font: Theme.strongTipFont
+    }
+
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: 8
+
+      Text {
+        text: qsTr("Strzałki kolejności")
+        color: Theme.mainTextColor
+        font: Theme.tipFont
+      }
+
+      Slider {
+        id: legendArrowSlider
+        Layout.fillWidth: true
+        from: 8
+        to: 24
+        stepSize: 2
+        snapMode: Slider.SnapAlways
+        value: settings.valueInt('WorkField/legendArrowSize', 12)
+        onMoved: settings.setValue('WorkField/legendArrowSize', Math.round(value))
+      }
+
+      Text {
+        text: Math.round(legendArrowSlider.value) + " px"
+        color: Theme.mainTextColor
+        font: Theme.tipFont
+      }
+    }
+
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: 8
+
+      Switch {
+        id: layerNamesWrapSwitch
+        checked: settings.valueBool('WorkField/layerNamesWrap', false)
+        onToggled: settings.setValue('WorkField/layerNamesWrap', checked)
+      }
+
+      Text {
+        Layout.fillWidth: true
+        text: qsTr("Pełne nazwy warstw w panelu Warstwy (długie łamią się na kolejne wiersze)")
+        color: Theme.mainTextColor
+        font: Theme.tipFont
+        wrapMode: Text.Wrap
+      }
+    }
+
     RowLayout {
       Layout.fillWidth: true
       spacing: 8

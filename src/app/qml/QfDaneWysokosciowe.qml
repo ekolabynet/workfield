@@ -26,7 +26,8 @@ import Theme
 QfWindowFrame {
   id: oknoDaneWysokosciowe
 
-  title: oknoDaneWysokosciowe.rodzaj === "ORTO" ? qsTr("Ortofotomapa GUGiK") : qsTr("Dane wysokościowe")
+  // [WF-BASEMAP-ORDER] 29.12.2026 — jedno okno pobierania do pracy bez sieci
+  title: qsTr("Pobieranie do projektu")
   confirmText: oknoDaneWysokosciowe.rodzaj === "ORTO" ? (oknoDaneWysokosciowe.ortoPracuje ? qsTr("Pracuję…") : oknoDaneWysokosciowe.ortoWybrany >= 0 ? qsTr("Pobierz ortofoto (%1)").arg(oknoDaneWysokosciowe.ortoMb(oknoDaneWysokosciowe.ortoNaloty[oknoDaneWysokosciowe.ortoWybrany].mb)) : qsTr("Pobierz ortofoto")) : oknoDaneWysokosciowe.rodzaj === "CHM" ? qsTr("Policz CHM") : oknoDaneWysokosciowe.rodzaj === "WARSTWICE" ? qsTr("Policz warstwice") : qsTr("Pobierz %1").arg(oknoDaneWysokosciowe.rodzaj)
   confirmEnabled: oknoDaneWysokosciowe.rodzaj !== "ORTO" || (oknoDaneWysokosciowe.ortoWybrany >= 0 && !oknoDaneWysokosciowe.ortoPracuje && !oknoDaneWysokosciowe.ortoSzuka)
   preferredWidth: 460
@@ -472,6 +473,10 @@ QfWindowFrame {
     Repeater {
       model: [
         {
+          "klucz": "ORTO",
+          "etykieta": qsTr("Ortofoto")
+        },
+        {
           "klucz": "NMT",
           "etykieta": qsTr("NMT")
         },
@@ -486,10 +491,6 @@ QfWindowFrame {
         {
           "klucz": "WARSTWICE",
           "etykieta": qsTr("Warstwice")
-        },
-        {
-          "klucz": "ORTO",
-          "etykieta": qsTr("Ortofoto")
         }
       ]
 
