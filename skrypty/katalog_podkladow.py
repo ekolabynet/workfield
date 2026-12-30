@@ -64,6 +64,7 @@ FORMATS = [
     {"id": "wms", "n": "WMS", "b": "WMS"},
     {"id": "wfs", "n": "WFS (obiekty)", "b": "WFS"},
     {"id": "arkusze", "n": "Arkusze GUGiK", "b": "ARKUSZE"},
+    {"id": "portal", "n": "Obiekty z portalu UM", "b": "PORTAL"},
 ]
 OFFLINE = [
     {"id": "kafle", "n": "kafle", "b": "kafle"},
@@ -90,6 +91,10 @@ SERVERS = [
     ("g_osn", "kraj", "GUGiK — osnowa i skorowidze arkuszy (WFS)", ""),
     ("um_zdj", "region", "UM Warszawa — zdjęcia lotnicze 1935-2025", "Fotoszkice to płatny zasób: tylko podgląd."),
     ("um_ewid", "region", "UM Warszawa — ewidencja, adresy, decyzje", ""),
+    # 30.12.2026 [WF-UM-OBJECTS]: obiekty mapy zasadniczej portalu (Urban zasadnicza_um): BDOT500, GESUT,
+    # gestorzy sieci; reguła wydania publicznego wtyczki: najwyżej 1 km² na raz, metryczka
+    ("um_bdot", "region", "UM Warszawa — mapa zasadnicza: BDOT500, GESUT, gestorzy (obiekty)",
+     "Publiczny podgląd z portalu, nie pełne bazy BDOT500 i GESUT: najwyżej 1 km² na jedno pobranie, z metryczką."),
     ("um_ziel", "region", "UM Warszawa — Mapa Koron Drzew i NDVI", ""),
     ("um_klim", "region", "UM Warszawa — klimat (ADAPTCITY)", ""),
     ("um_halas", "region", "UM Warszawa — hałas", ""),
@@ -174,6 +179,8 @@ FIXED = [
     L("um_ewid", "Decyzje o warunkach zabudowy", ["plan"], "wms", "kafle", url=UMW, ly="DECYZJE_O_WARUNKACH_ZABUDOWY", crs="EPSG:2178"),
     L("um_ewid", "Pozwolenia na budowę", ["plan"], "wms", "kafle", url=UMW, ly="DECYZJE_O_POZWOLENIU_NA_BUDOWE", crs="EPSG:2178"),
     L("um_ewid", "Więcej warstw serwisu WMS Warszawy…", ["plan", "egib"], "browse", "kafle", url=UMW, crs="EPSG:2178"),
+    L("um_bdot", "BDOT500, GESUT, gestorzy sieci — obiekty z widoku mapy (wybierz…)", ["bdot", "gesut", "topo"], "umobjects", "wycinek",
+      f="portal", crs="EPSG:2178"),
     L("um_wfs", "Działki ewidencyjne", ["egib"], "wfs", "obiekty", url=UMWFS, tn="wfs:dzialki", crs="EPSG:2178"),
     L("um_wfs", "Budynki", ["egib"], "wfs", "obiekty", url=UMWFS, tn="wfs:budynki", crs="EPSG:2178"),
     L("um_wfs", "Punkty adresowe", ["gran"], "wfs", "obiekty", url=UMWFS, tn="wfs:punkty_adresowe", crs="EPSG:2178"),
@@ -276,7 +283,7 @@ def build(urban_dir):
             l["pop"] = clean(l["pop"])
         assert set(l["t"]) <= theme_ids, l
         assert l["f"] in fmt_ids and l["off"] in off_ids, l
-        assert l["k"] in ("osmvector", "xyz", "wms", "gdalwms", "wfs", "browse", "sheets"), l
+        assert l["k"] in ("osmvector", "xyz", "wms", "gdalwms", "wfs", "browse", "sheets", "umobjects"), l
         if l["k"] in ("wms", "gdalwms"):
             assert l.get("url") and l.get("ly"), l
         if l["k"] == "wfs":

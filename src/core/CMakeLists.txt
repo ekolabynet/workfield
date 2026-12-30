@@ -143,6 +143,7 @@ set(QFIELD_CORE_SRCS
     utils/objectatlas.cpp
     utils/journalutils.cpp
     utils/attachmenttrash.cpp
+    utils/ummapobjects.cpp
     procesystudio.cpp
     phototagstore.cpp
     tabelamodel.cpp
@@ -291,6 +292,7 @@ set(QFIELD_CORE_HDRS
     utils/objectatlas.h
     utils/journalutils.h
     utils/attachmenttrash.h
+    utils/ummapobjects.h
     procesystudio.h
     phototagstore.h
     tabelamodel.h

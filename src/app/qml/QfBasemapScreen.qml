@@ -44,7 +44,7 @@ QfWindowFrame {
   // Zmiany adresów i praw — w skrypcie albo w catalog.py, nie tutaj.
   readonly property var catalogScopes: [{"id": "global", "n": "Globalne"}, {"id": "kraj", "n": "Krajowe"}, {"id": "region", "n": "Regionalne i powiatowe"}]
   readonly property var catalogThemes: [{"id": "topo", "n": "Topografia"}, {"id": "orto", "n": "Ortofotomapy i zdjęcia"}, {"id": "nmt", "n": "Model terenu"}, {"id": "nmpt", "n": "Model pokrycia"}, {"id": "bdot", "n": "Zagospodarowanie (BDOT)"}, {"id": "egib", "n": "Ewidencja (EGiB)"}, {"id": "gesut", "n": "Uzbrojenie (GESUT)"}, {"id": "gran", "n": "Granice i adresy"}, {"id": "plan", "n": "Planowanie"}, {"id": "ziel", "n": "Zieleń"}, {"id": "klim", "n": "Klimat"}, {"id": "halas", "n": "Hałas"}, {"id": "hist", "n": "Historia"}, {"id": "gleby", "n": "Gleby"}, {"id": "osnowa", "n": "Osnowa i skorowidze"}]
-  readonly property var catalogFormats: [{"id": "wektor", "n": "Kafle wektorowe", "b": "WEKTOR"}, {"id": "xyz", "n": "Kafle XYZ", "b": "XYZ"}, {"id": "wms", "n": "WMS", "b": "WMS"}, {"id": "wfs", "n": "WFS (obiekty)", "b": "WFS"}, {"id": "arkusze", "n": "Arkusze GUGiK", "b": "ARKUSZE"}]
+  readonly property var catalogFormats: [{"id": "wektor", "n": "Kafle wektorowe", "b": "WEKTOR"}, {"id": "xyz", "n": "Kafle XYZ", "b": "XYZ"}, {"id": "wms", "n": "WMS", "b": "WMS"}, {"id": "wfs", "n": "WFS (obiekty)", "b": "WFS"}, {"id": "arkusze", "n": "Arkusze GUGiK", "b": "ARKUSZE"}, {"id": "portal", "n": "Obiekty z portalu UM", "b": "PORTAL"}]
   readonly property var catalogOffline: [{"id": "kafle", "n": "kafle", "b": "kafle"}, {"id": "arkusze", "n": "arkusze (scal, przytnij)", "b": "arkusze"}, {"id": "obiekty", "n": "obiekty", "b": "obiekty"}, {"id": "wycinek", "n": "wycinek (mały obszar)", "b": "wycinek"}, {"id": "podglad", "n": "podgląd (tylko z sieci)", "b": "podgląd"}]
   readonly property var catalogServers: [
     {"id": "osmvec", "z": "global", "n": "OpenStreetMap — wektorowa (OpenFreeMap)", "o": "Podkład wektorowy, który projekt ma domyślnie."},
@@ -60,6 +60,7 @@ QfWindowFrame {
     {"id": "g_osn", "z": "kraj", "n": "GUGiK — osnowa i skorowidze arkuszy (WFS)", "o": ""},
     {"id": "um_zdj", "z": "region", "n": "UM Warszawa — zdjęcia lotnicze 1935-2025", "o": "Fotoszkice to płatny zasób: tylko podgląd."},
     {"id": "um_ewid", "z": "region", "n": "UM Warszawa — ewidencja, adresy, decyzje", "o": ""},
+    {"id": "um_bdot", "z": "region", "n": "UM Warszawa — mapa zasadnicza: BDOT500, GESUT, gestorzy (obiekty)", "o": "Publiczny podgląd z portalu, nie pełne bazy BDOT500 i GESUT: najwyżej 1 km² na jedno pobranie, z metryczką."},
     {"id": "um_ziel", "z": "region", "n": "UM Warszawa — Mapa Koron Drzew i NDVI", "o": ""},
     {"id": "um_klim", "z": "region", "n": "UM Warszawa — klimat (ADAPTCITY)", "o": ""},
     {"id": "um_halas", "z": "region", "n": "UM Warszawa — hałas", "o": ""},
@@ -121,6 +122,7 @@ QfWindowFrame {
     {"s": "um_ewid", "n": "Decyzje o warunkach zabudowy", "t": ["plan"], "k": "wms", "off": "kafle", "url": "https://wms.um.warszawa.pl/serwis", "ly": "DECYZJE_O_WARUNKACH_ZABUDOWY", "crs": "EPSG:2178", "z": "region", "f": "wms"},
     {"s": "um_ewid", "n": "Pozwolenia na budowę", "t": ["plan"], "k": "wms", "off": "kafle", "url": "https://wms.um.warszawa.pl/serwis", "ly": "DECYZJE_O_POZWOLENIU_NA_BUDOWE", "crs": "EPSG:2178", "z": "region", "f": "wms"},
     {"s": "um_ewid", "n": "Więcej warstw serwisu WMS Warszawy…", "t": ["plan", "egib"], "k": "browse", "off": "kafle", "url": "https://wms.um.warszawa.pl/serwis", "crs": "EPSG:2178", "z": "region", "f": "wms"},
+    {"s": "um_bdot", "n": "BDOT500, GESUT, gestorzy sieci — obiekty z widoku mapy (wybierz…)", "t": ["bdot", "gesut", "topo"], "k": "umobjects", "off": "wycinek", "f": "portal", "crs": "EPSG:2178", "z": "region"},
     {"s": "um_wfs", "n": "Działki ewidencyjne", "t": ["egib"], "k": "wfs", "off": "obiekty", "url": "https://wms2.um.warszawa.pl/geoserver/wfs/wfs", "tn": "wfs:dzialki", "crs": "EPSG:2178", "z": "region", "f": "wfs"},
     {"s": "um_wfs", "n": "Budynki", "t": ["egib"], "k": "wfs", "off": "obiekty", "url": "https://wms2.um.warszawa.pl/geoserver/wfs/wfs", "tn": "wfs:budynki", "crs": "EPSG:2178", "z": "region", "f": "wfs"},
     {"s": "um_wfs", "n": "Punkty adresowe", "t": ["gran"], "k": "wfs", "off": "obiekty", "url": "https://wms2.um.warszawa.pl/geoserver/wfs/wfs", "tn": "wfs:punkty_adresowe", "crs": "EPSG:2178", "z": "region", "f": "wfs"},
@@ -567,6 +569,351 @@ QfWindowFrame {
     }
   }
 
+  // WorkFieldGIS 30.12.2026 [WF-UM-OBJECTS] — obiekty BDOT500 z mapy zasadniczej portalu
+  // mapa.um.warszawa.pl, jak w wtyczce Urban (zasadnicza_um). Piotr 30.12, 11:35: „To nie jest
+  // pełna baza BDOT, tylko jej publiczna część” — reguła wydania publicznego wtyczki: najwyżej
+  // 1 km² z widoku mapy na raz, zapis w folderze „podklady” projektu z metryczką, przy pierwszym
+  // użyciu raz pytanie o warunki Urzędu. Pobieranie i zapis w C++ (UmMapObjects) bez blokowania ekranu.
+  // 12:37: także GESUT i dane gestorów sieci (Urban zasadnicza_um.PREVIEW_SETS, ta sama reguła 1 km²)
+  // oraz styl jak w Urbanie; przycisk nadaje go też warstwom pobranym wcześniej.
+  readonly property bool umAvailable: typeof UmMapObjects !== "undefined"
+  property var umSets: [] // [{set, label, note, entries: [{id, label, themes}]}]
+  property int umEarlierLayers: 0
+  property var umChecked: ({})
+  property var umBbox: []
+  property var umArea: ({})
+  property string umState: "choose" // choose | terms | run
+  property string umStatus: ""
+  property int umDone: 0
+  property int umTotal: 0
+
+  function umReadExtent() {
+    if (typeof iface === "undefined" || typeof dashBoard === "undefined")
+      return [];
+    const points = iface.visibleExtentPointsIn2180(dashBoard.mapSettings, 2);
+    if (!points || points.length === 0)
+      return [];
+    let x0 = points[0].x, y0 = points[0].y, x1 = points[0].x, y1 = points[0].y;
+    for (const p of points) {
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x);
+      y1 = Math.max(y1, p.y);
+    }
+    return [x0, y0, x1, y1];
+  }
+
+  function openUmObjects() {
+    if (!basemapScreen.umAvailable) {
+      displayToast(qsTr("Ta wersja aplikacji nie ma pobierania obiektów z mapy UM"), "warning");
+      return;
+    }
+    if (!UmMapObjects.busy) {
+      const sets = UmMapObjects.sets();
+      for (const set of sets)
+        set.entries = UmMapObjects.themes(set.set);
+      basemapScreen.umSets = sets;
+      if (Object.keys(basemapScreen.umChecked).length === 0) {
+        // domyślnie BDOT500 i GESUT; gestorzy mają po kilka warstw na sieć — wybór świadomy
+        const checked = {};
+        for (const set of sets)
+          for (const entry of set.entries)
+            checked[entry.id] = set.set !== "gestorzy";
+        basemapScreen.umChecked = checked;
+      }
+      basemapScreen.umEarlierLayers = UmMapObjects.downloadedLayers(qgisProject).length;
+      basemapScreen.umBbox = basemapScreen.umReadExtent();
+      basemapScreen.umArea = UmMapObjects.checkArea(basemapScreen.umBbox);
+      basemapScreen.umStatus = "";
+      basemapScreen.umState = settings.value("WorkField/umTermsAccepted", "") === UmMapObjects.termsVersion() ? "choose" : "terms";
+    }
+    umObjectsPopup.open();
+  }
+
+  function umSelectedKeys() {
+    const keys = [];
+    for (const set of basemapScreen.umSets)
+      for (const entry of set.entries)
+        if (basemapScreen.umChecked[entry.id] === true)
+          keys.push(entry.id);
+    return keys;
+  }
+
+  // zapytań razem: kafle widoku × tematy serwera zaznaczonych pozycji
+  function umRequests() {
+    let themes = 0;
+    for (const set of basemapScreen.umSets)
+      for (const entry of set.entries)
+        if (basemapScreen.umChecked[entry.id] === true)
+          themes += entry.themes;
+    return themes * (basemapScreen.umArea.tiles !== undefined ? basemapScreen.umArea.tiles : 0);
+  }
+
+  // 13:03: styl i drzewo (zbiór → zwinięta pozycja → warstwy) także dla warstw pobranych wcześniej;
+  // przebudowa grup przenosi węzły drzewa — lista legendy zamrożona ([WF-BASEMAP-FREEZE])
+  function umRestyle() {
+    const count = UmMapObjects.restyleLayers(qgisProject);
+    const tree = typeof flatLayerTree !== "undefined" ? flatLayerTree : null;
+    const ownFreeze = tree !== null && !tree.isFrozen;
+    if (ownFreeze)
+      tree.freeze();
+    let groups = 0;
+    try {
+      groups = UmMapObjects.organizeLayers(qgisProject);
+    } catch (e) {
+      console.log("WorkField [WF-UM-OBJECTS]: porządkowanie grup nie powiodło się: " + e);
+    }
+    if (ownFreeze)
+      tree.unfreeze(true);
+    if (typeof layerTreeBridge !== "undefined" && layerTreeBridge)
+      layerTreeBridge.setCanvasLayers();
+    displayToast(qsTr("Nowy styl: %1 warstw z mapy UM, grupy uporządkowane: %2").arg(count).arg(groups));
+  }
+
+  function umSetChecked(key, on) {
+    const checked = Object.assign({}, basemapScreen.umChecked);
+    checked[key] = on;
+    basemapScreen.umChecked = checked;
+  }
+
+  function umStart() {
+    const started = UmMapObjects.start(qgisProject, basemapScreen.umBbox, basemapScreen.umSelectedKeys());
+    if (!started.ok) {
+      basemapScreen.umStatus = started.message;
+      return;
+    }
+    basemapScreen.umDone = 0;
+    basemapScreen.umTotal = started.tiles;
+    basemapScreen.umStatus = qsTr("Łączę z portalem UM…");
+    basemapScreen.umState = "run";
+  }
+
+  function umFinished(result) {
+    if (!result.ok) {
+      basemapScreen.umState = "choose";
+      basemapScreen.umStatus = result.message;
+      displayToast(result.message, "warning");
+      return;
+    }
+    // [WF-BASEMAP-FREEZE] lista legendy zamrożona na czas dodania grupy i warstw
+    const tree = typeof flatLayerTree !== "undefined" ? flatLayerTree : null;
+    const ownFreeze = tree !== null && !tree.isFrozen;
+    if (ownFreeze)
+      tree.freeze();
+    let added = 0;
+    try {
+      added = UmMapObjects.addToProject(qgisProject, result);
+    } catch (e) {
+      console.log("WorkField [WF-UM-OBJECTS]: dodanie warstw nie powiodło się: " + e);
+    }
+    if (ownFreeze)
+      tree.unfreeze(true);
+    if (added > 0 && typeof layerTreeBridge !== "undefined" && layerTreeBridge)
+      layerTreeBridge.setCanvasLayers();
+    console.log("WorkField [WF-UM-OBJECTS]: dodano warstw: " + added + " z " + result.path);
+    umObjectsPopup.close();
+    if (added > 0) {
+      displayToast(result.message);
+      basemapScreen.close();
+    } else {
+      displayToast(qsTr("Plik zapisany, ale nie udało się dodać warstw: %1").arg(result.path), "warning");
+    }
+  }
+
+  Connections {
+    target: basemapScreen.umAvailable ? UmMapObjects : null
+
+    function onProgress(done, total, text) {
+      basemapScreen.umDone = done;
+      basemapScreen.umTotal = total;
+      basemapScreen.umStatus = text;
+    }
+
+    function onFinished(result) {
+      basemapScreen.umFinished(result);
+    }
+  }
+
+  Popup {
+    id: umObjectsPopup
+
+    modal: true
+    closePolicy: basemapScreen.umState === "run" ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    anchors.centerIn: Overlay.overlay
+    width: Math.min(380, (Overlay.overlay ? Overlay.overlay.width : 380) - 24)
+    padding: 16
+
+    contentItem: ColumnLayout {
+      spacing: 8
+
+      Text {
+        Layout.fillWidth: true
+        text: qsTr("Mapa zasadnicza UM (Warszawa)")
+        font: t.strongFont
+        color: t.mainTextColor
+        wrapMode: Text.WordWrap
+      }
+
+      // --- raz: warunki Urzędu
+      Flickable {
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(termsText.implicitHeight, 340)
+        visible: basemapScreen.umState === "terms"
+        clip: true
+        contentHeight: termsText.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+
+        Text {
+          id: termsText
+          width: parent.width
+          text: basemapScreen.umAvailable ? UmMapObjects.termsText() : ""
+          font: t.tipFont
+          color: t.mainTextColor
+          wrapMode: Text.WordWrap
+        }
+      }
+
+      // --- wybór tematów
+      Text {
+        Layout.fillWidth: true
+        visible: basemapScreen.umState === "choose"
+        text: qsTr("Publiczny podgląd mapy zasadniczej, nie pełne bazy BDOT500 i GESUT. Obiekty z bieżącego widoku mapy, najwyżej %1 km² na raz; plik trafia do folderu „podklady” projektu, z metryczką.").arg(basemapScreen.umAvailable ? UmMapObjects.maxKm2() : 1)
+        font: t.tipFont
+        color: t.secondaryTextColor
+        wrapMode: Text.WordWrap
+      }
+
+      Text {
+        Layout.fillWidth: true
+        visible: basemapScreen.umState === "choose"
+        text: basemapScreen.umArea.ok === true ? qsTr("Widok mapy: %1 km²; zapytań razem: %2").arg(Number(basemapScreen.umArea.km2).toFixed(2).replace(".", ",")).arg(basemapScreen.umRequests()) : (basemapScreen.umArea.message !== undefined ? basemapScreen.umArea.message + " " + qsTr("Zamknij okno, ustaw widok mapy i wybierz tę pozycję jeszcze raz.") : "")
+        font: t.tipFont
+        color: basemapScreen.umArea.ok === true ? t.goodColor : t.warningColor
+        wrapMode: Text.WordWrap
+      }
+
+      Flickable {
+        id: umList
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(umListColumn.implicitHeight, (Overlay.overlay ? Overlay.overlay.height : 800) * 0.45)
+        visible: basemapScreen.umState === "choose"
+        clip: true
+        contentHeight: umListColumn.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+
+        Column {
+          id: umListColumn
+
+          width: umList.width
+
+          Repeater {
+            model: basemapScreen.umState === "choose" ? basemapScreen.umSets : []
+
+            delegate: Column {
+              id: umSetBlock
+
+              required property var modelData
+
+              width: umListColumn.width
+
+              Text {
+                width: parent.width
+                topPadding: 6
+                text: umSetBlock.modelData.label
+                font: t.strongTipFont
+                color: t.mainTextColor
+                wrapMode: Text.WordWrap
+              }
+              Text {
+                width: parent.width
+                visible: umSetBlock.modelData.note !== ""
+                text: umSetBlock.modelData.note
+                font: t.tinyFont
+                color: t.secondaryTextColor
+                wrapMode: Text.WordWrap
+              }
+              Repeater {
+                model: umSetBlock.modelData.entries
+
+                delegate: CheckBox {
+                  required property var modelData
+
+                  width: umSetBlock.width
+                  text: modelData.label
+                  font: t.defaultFont
+                  checked: basemapScreen.umChecked[modelData.id] === true
+                  onToggled: basemapScreen.umSetChecked(modelData.id, checked)
+                }
+              }
+            }
+          }
+        }
+      }
+
+      Button {
+        Layout.fillWidth: true
+        visible: basemapScreen.umState === "choose" && basemapScreen.umEarlierLayers > 0
+        flat: true
+        text: qsTr("Nadaj styl i uporządkuj warstwy pobrane wcześniej (%1)").arg(basemapScreen.umEarlierLayers)
+        onClicked: basemapScreen.umRestyle()
+      }
+
+      // --- pobieranie
+      ProgressBar {
+        Layout.fillWidth: true
+        visible: basemapScreen.umState === "run"
+        from: 0
+        to: Math.max(1, basemapScreen.umTotal)
+        value: basemapScreen.umDone
+      }
+
+      Text {
+        Layout.fillWidth: true
+        visible: basemapScreen.umStatus !== "" && basemapScreen.umState !== "terms"
+        text: basemapScreen.umState === "run" ? qsTr("%1 — zapytanie %2 z %3").arg(basemapScreen.umStatus).arg(basemapScreen.umDone).arg(basemapScreen.umTotal) : basemapScreen.umStatus
+        font: t.tipFont
+        color: basemapScreen.umState === "run" ? t.mainTextColor : t.warningColor
+        wrapMode: Text.WordWrap
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        Item {
+          Layout.fillWidth: true
+        }
+        Button {
+          visible: basemapScreen.umState !== "run"
+          text: basemapScreen.umState === "terms" ? qsTr("Nie teraz") : qsTr("Anuluj")
+          flat: true
+          onClicked: umObjectsPopup.close()
+        }
+        Button {
+          visible: basemapScreen.umState === "terms"
+          text: qsTr("Przyjmuję")
+          onClicked: {
+            settings.setValue("WorkField/umTermsAccepted", UmMapObjects.termsVersion());
+            basemapScreen.umState = "choose";
+          }
+        }
+        Button {
+          visible: basemapScreen.umState === "choose"
+          enabled: basemapScreen.umArea.ok === true && basemapScreen.umSelectedKeys().length > 0
+          text: qsTr("Pobierz")
+          onClicked: basemapScreen.umStart()
+        }
+        Button {
+          visible: basemapScreen.umState === "run"
+          text: qsTr("Przerwij")
+          flat: true
+          onClicked: UmMapObjects.cancel()
+        }
+      }
+    }
+  }
+
   property string customKind: "xyz"
   property string customUrl: ""
   property string customName: ""
@@ -583,6 +930,11 @@ QfWindowFrame {
         displayToast(wynik.opis !== undefined && wynik.opis !== "" ? wynik.opis : qsTr("Nie udało się dodać podkładu"), wynik.ok ? "info" : "warning");
       if (wynik.ok)
         basemapScreen.close();
+      return;
+    }
+    // [WF-UM-OBJECTS] obiekty BDOT500 z mapy UM: wybór tematów i pobranie z widoku mapy
+    if (item.kind === "umobjects") {
+      basemapScreen.openUmObjects();
       return;
     }
     // [WF-BASEMAP-CATALOG] arkusze GUGiK: okno „Pobieranie do projektu” (pobierz, scal, przytnij)

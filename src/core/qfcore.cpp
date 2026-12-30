@@ -116,6 +116,7 @@
 #include "utils/viewconeutils.h"  // [WF-VIEW-CONE]
 #include "utils/journalutils.h"   // [WF-JOURNAL]
 #include "utils/attachmenttrash.h" // [WF-ATTACHMENT-TRASH]
+#include "utils/ummapobjects.h"    // [WF-UM-OBJECTS]
 
 #include <QAbstractSocket>
 #include <QtQml>
@@ -376,6 +377,8 @@ namespace QfCore
     // WorkFieldGIS 24.10.2026 [WF-DATA-TIDY] — moduł-narzędzie „Porządkowanie danych”
     // (claude/MODUL_porzadkowanie_plan.md). Łatka 1: tylko odczyt i raport.
     REGISTER_SINGLETON( "org.qfield.core", TidyEngine, "TidyEngine" );
+    // WorkFieldGIS 30.12.2026 [WF-UM-OBJECTS] — obiekty BDOT500 z mapy UM (katalog „Podkłady”)
+    REGISTER_SINGLETON( "org.qfield.core", UmMapObjects, "UmMapObjects" );
     qmlRegisterUncreatableType<QfAbstractGnssReceiver>( "org.qfield.core", 1, 0, "AbstractGnssReceiver", "" );
     qmlRegisterUncreatableType<QfAppInterface>( "org.qfield.core", 1, 0, "AppInterface", "AppInterface is only provided by the environment and cannot be created ad-hoc" );
     qmlRegisterUncreatableType<QfBookmarkModel>( "org.qfield.core", 1, 0, "BookmarkModel", "The BookmarkModel is available as context property `bookmarkModel`" );
