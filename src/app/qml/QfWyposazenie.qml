@@ -199,6 +199,14 @@ QfWindowFrame {
   }
 
   function zaloz(modul, wybor) {
+    // [WF-TREE-FREEZE] 30.12.2026 — przenosi warstwy w legendzie: lista warstw zamrożona na czas pracy.
+    if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.withFrozenLayerTree)
+      return mainWindow.withFrozenLayerTree("wyposażenie " + modul, function () { return _installUnfrozen(modul, wybor); });
+    console.log("WorkField [WF-TREE-FREEZE]: " + "wyposażenie " + modul + " — brak mainWindow, bez zamrożenia");
+    return _installUnfrozen(modul, wybor);
+  }
+
+  function _installUnfrozen(modul, wybor) {
     const w = wyposazenie.zaloz(qgisProject, modul, wybor);
     komunikat = w.opis;
     blad = !w.ok;

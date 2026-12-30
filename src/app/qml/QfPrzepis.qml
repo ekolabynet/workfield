@@ -102,6 +102,14 @@ Item {
    * bo czasowniki są idempotentne.
    */
   function zastosuj(przepis, sciezkaProjektu) {
+    // [WF-TREE-FREEZE] 30.12.2026 — przenosi warstwy w legendzie: lista warstw zamrożona na czas pracy.
+    if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.withFrozenLayerTree)
+      return mainWindow.withFrozenLayerTree("przepis", function () { return _applyUnfrozen(przepis, sciezkaProjektu); });
+    console.log("WorkField [WF-TREE-FREEZE]: " + "przepis" + " — brak mainWindow, bez zamrożenia");
+    return _applyUnfrozen(przepis, sciezkaProjektu);
+  }
+
+  function _applyUnfrozen(przepis, sciezkaProjektu) {
     const katalog = _katalogProjektu(sciezkaProjektu);
     const gpkg = katalog + "/" + (przepis.dane || "dane.gpkg");
     const uklad = przepis.uklad || "EPSG:2178";

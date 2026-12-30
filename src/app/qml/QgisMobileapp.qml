@@ -629,6 +629,14 @@ ApplicationWindow {
    * lista, po której chodziliśmy pięć razy 18.09.
    */
   function dodajRysunekCAD(rysunek) {
+    // [WF-TREE-FREEZE] 30.12.2026 — przenosi warstwy w legendzie: lista warstw zamrożona na czas pracy.
+    if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.withFrozenLayerTree)
+      return mainWindow.withFrozenLayerTree("rysunek CAD", function () { return _addCadDrawingUnfrozen(rysunek); });
+    console.log("WorkField [WF-TREE-FREEZE]: " + "rysunek CAD" + " — brak mainWindow, bez zamrożenia");
+    return _addCadDrawingUnfrozen(rysunek);
+  }
+
+  function _addCadDrawingUnfrozen(rysunek) {
     if (!qgisProject)
       return 0;
     // RYSUNEK PRZEZ `warstwyZPliku` — ta sama droga, ktora QField idzie
@@ -844,6 +852,26 @@ ApplicationWindow {
   function osmBasemapAddedText() {
     return qsTr("Dodano podkład wektorowy OpenStreetMap. Możesz to wyłączyć w Ustawieniach → Teren.");
   }
+  // [WF-TREE-FREEZE] WorkFieldGIS 30.12.2026 — przenosiny węzła legendy (kopia
+  // i usunięcie: NarzedziaProjektu.doGrupy, grupaNaDol, moduł „załączniki”)
+  // przy żywej płaskiej liście warstw to ta sama droga do wywrotki co
+  // [WF-OSM-MOVE]. Jedna droga dla wszystkich: lista zamrożona na czas pracy
+  // i zbudowana od nowa po niej. Cudzego zamrożenia (np. wczytywanie projektu)
+  // nie ruszamy: unfreeze() zeruje licznik, więc zdjęlibyśmy je przedwcześnie.
+  function withFrozenLayerTree(label, work) {
+    const tree = dashBoard.layerTree;
+    const ownFreeze = tree && !tree.isFrozen;
+    if (ownFreeze)
+      tree.freeze();
+    try {
+      return work();
+    } finally {
+      if (ownFreeze) {
+        tree.unfreeze(true);
+        console.log("WorkField [WF-TREE-FREEZE]: " + label + " — lista warstw zbudowana od nowa");
+      }
+    }
+  }
   function ensureOsmBasemap(trigger, announce) {
     if (!settings.valueBool(osmBasemapSettingKey, true)) {
       console.log("WorkField [WF-OSM-VECTOR]: " + trigger + " — wyłączone w ustawieniach");
@@ -938,6 +966,14 @@ ApplicationWindow {
     autoEquipDialog.open();
   }
   function autoEquipRun(plan) {
+    // [WF-TREE-FREEZE] 30.12.2026 — przenosi warstwy w legendzie: lista warstw zamrożona na czas pracy.
+    if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.withFrozenLayerTree)
+      return mainWindow.withFrozenLayerTree("auto-wyposażenie", function () { return _autoEquipRunUnfrozen(plan); });
+    console.log("WorkField [WF-TREE-FREEZE]: " + "auto-wyposażenie" + " — brak mainWindow, bez zamrożenia");
+    return _autoEquipRunUnfrozen(plan);
+  }
+
+  function _autoEquipRunUnfrozen(plan) {
     let done = [];
     let failed = [];
     // Moduły NAJPIERW: „załączniki” zakłada nowe tabele zdjęć (24.11 22:28 zostały

@@ -577,6 +577,14 @@ Drawer {
   }
 
   function urzadzNowyProjekt(sciezka, nazwa) {
+    // [WF-TREE-FREEZE] 30.12.2026 — przenosi warstwy w legendzie: lista warstw zamrożona na czas pracy.
+    if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.withFrozenLayerTree)
+      return mainWindow.withFrozenLayerTree("nowy projekt", function () { return _setUpNewProjectUnfrozen(sciezka, nazwa); });
+    console.log("WorkField [WF-TREE-FREEZE]: " + "nowy projekt" + " — brak mainWindow, bez zamrożenia");
+    return _setUpNewProjectUnfrozen(sciezka, nazwa);
+  }
+
+  function _setUpNewProjectUnfrozen(sciezka, nazwa) {
     const przepis = przepisUniwersalny();
     if (!mainWindow.przepisy.zastosuj(przepis, sciezka)) {
       displayToast(qsTr("Projekt %1 powstał, ale warstw uniwersalnych nie udało się założyć").arg(nazwa), "error");

@@ -291,6 +291,14 @@ Item {
   }
 
   function zlozZPrzepisu(opis, katalog, uklad) {
+    // [WF-TREE-FREEZE] 30.12.2026 — przenosi warstwy w legendzie: lista warstw zamrożona na czas pracy.
+    if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.withFrozenLayerTree)
+      return mainWindow.withFrozenLayerTree("moduł z przepisu", function () { return _assembleFromRecipeUnfrozen(opis, katalog, uklad); });
+    console.log("WorkField [WF-TREE-FREEZE]: " + "moduł z przepisu" + " — brak mainWindow, bez zamrożenia");
+    return _assembleFromRecipeUnfrozen(opis, katalog, uklad);
+  }
+
+  function _assembleFromRecipeUnfrozen(opis, katalog, uklad) {
     const przepis = opis.przepis || {};
     const baza = katalog + "/dane.gpkg";
     const warstwy = przepis.warstwy || [];
