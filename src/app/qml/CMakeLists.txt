@@ -56,7 +56,6 @@ set(QFIELD_APP_QML_FILES
     QfPanelAkcji.qml
     QfPhotoGallery.qml
     QfPodgladStylu.qml
-    QfPodklady.qml
     QfPozycjaMenu.qml
     QfPrzelacznikUkladu.qml
     QfPrzelacznikMaly.qml

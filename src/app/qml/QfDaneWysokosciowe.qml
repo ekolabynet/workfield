@@ -401,7 +401,7 @@ QfWindowFrame {
     }
   }
 
-  //! Otwarcie z szuflady — patrz QfPodklady.otworz().
+  //! Otwarcie z katalogu „Podkłady” (QfBasemapScreen); dawne okno pośrednie QfPodklady usunięte 30.12.2026.
   /**
    * Warstwice z arkuszy NMT, ktore JUZ sa w projekcie.
    *
